@@ -33,7 +33,7 @@ If you discover a potential security vulnerability within Docyra, **do not open 
 ## 3. Core Architectural Security Controls
 
 ### Authentication & Token Management
-- **HttpOnly Cookies**: Session tokens (access and refresh JWTs) are transmitted exclusively via `HttpOnly`, `Secure`, and `SameSite: Strict/Lax` cookies, shielding them from Cross-Site Scripting (XSS) extraction.
+- **HttpOnly Cookies**: Session tokens (access and refresh JWTs) are transmitted exclusively via `HttpOnly` cookies (`Secure` with `SameSite: None` in production for cross-origin support, and `SameSite: Lax` in development), shielding them from Cross-Site Scripting (XSS) extraction.
 - **CSRF Defense**: All state-modifying requests (`POST`, `PUT`, `PATCH`, `DELETE`) enforce a Double Submit Cookie CSRF token validated via custom `X-CSRF-Token` headers.
 - **Two-Factor Authentication (2FA)**: Mandatory TOTP (RFC 6238) support for high-privilege accounts (Platform Admins and Clinic Admins).
 - **Password Hashing**: User credentials are encrypted using `bcrypt` with a minimum of 12 work factor salt rounds.
@@ -47,7 +47,7 @@ If you discover a potential security vulnerability within Docyra, **do not open 
 - **Portal Segregation**: Patients interact solely via the React web application; staff and administrators authenticate through the Angular Operations Portal.
 
 ### Concurrency & Data Integrity
-- **Atomic Slot Locking**: Appointment bookings utilize database transactions with strict ACID guarantees. This prevents race conditions, preventing two concurrent requests from securing the same slot.
+- **Atomic Slot Locking**: Appointment bookings utilize database transactions with strict ACID guarantees. This eliminates race conditions so two concurrent requests can never reserve the same slot.
 - **Strict Input Validation**: All inbound HTTP payloads, URL parameters, and queries are parsed through **Zod** schema validators to mitigate SQL/NoSQL injection and parameter tampering.
 - **Rate Limiting**: IP-based rate limiting safeguards public authentication routes (`/api/v1/auth/login`, `/api/v1/auth/register`, `/api/v1/auth/forgot-password`) against credential stuffing and brute-force attacks.
 

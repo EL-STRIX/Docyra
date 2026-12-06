@@ -42,7 +42,7 @@ Docyra separates patient-facing discovery and booking from clinic operations:
                              └──────────────────────┘
 ```
 
-- **Backend API (`backend`)**: Node.js & Express RESTful API with MongoDB, JWT (HttpOnly cookies + CSRF protection), WebSockets (Socket.io), and Winston audit logging.
+- **Backend API (`backend`)**: Node.js & Express RESTful API with MongoDB, JWT (`HttpOnly` cookies + CSRF double-submit protection), WebSockets (Socket.io), and Winston audit logging.
 - **Patient Portal (`frontend-react`)**: React 18, Vite, Tailwind CSS, TanStack Query, and Lucide icons.
 - **Operations Portal (`frontend-angular`)**: Angular 17 (Standalone Components), Angular Material, RxJS, and Tailwind CSS.
 

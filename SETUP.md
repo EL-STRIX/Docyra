@@ -83,7 +83,7 @@ Open a **new terminal tab or window**:
    # Linux / macOS
    cp .env.example .env
    ```
-   *(Defaults to `VITE_API_BASE_URL=http://localhost:5000/api/v1`)*
+   *(Defaults to `VITE_API_BASE_URL=http://localhost:5000/api/v1` and `VITE_SOCKET_URL=http://localhost:5000`)*
 
 4. Start the React development server:
    ```bash
@@ -161,4 +161,14 @@ npm test -- --watch=false --browsers=ChromeHeadless
 
 - **Port in Use (`EADDRINUSE`)**: If port `5000`, `5173`, or `4200` is already in use, stop previous Node background instances or close lingering terminals.
 - **MongoDB Connection**: Ensure your MongoDB service is running (`mongod` or Docker container) before starting the backend server or running `npm run seed`.
+
+---
+
+## Production Deployment Architecture
+
+Docyra is configured for split cloud deployment:
+
+- **Database**: MongoDB Atlas (replica set required for atomic booking transactions)
+- **Backend API (`backend/`)**: Persistent Node.js host (e.g., Render) supporting Express REST + Socket.IO WebSockets, with `ALLOWED_ORIGINS` configured for the frontend origins and `trust proxy` enabled
+- **Frontends (`frontend-react/` & `frontend-angular/`)**: Static SPA hosting (e.g., Vercel) using the included `vercel.json` rewrite rules
 
