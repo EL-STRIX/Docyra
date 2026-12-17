@@ -156,13 +156,13 @@ beforeAll(async () => {
     reasonForVisit: 'Upcoming consult',
   });
 
-  // Candidate Slot for Waitlist Test
+  // Candidate Slot for Waitlist Test (initially booked so waitlist enters 'waiting' until cancellation)
   const waitlistSlotDate = new Date(Date.now() + 5 * 24 * 60 * 60 * 1000);
   candidateSlot = await AppointmentSlot.create({
     doctorId: doctor1Profile._id,
     slotStart: waitlistSlotDate,
     slotEnd: new Date(waitlistSlotDate.getTime() + 30 * 60 * 1000),
-    isBooked: false,
+    isBooked: true,
   });
 }, 30000);
 
@@ -325,7 +325,10 @@ describe('Phase 7: Reviews, Waitlist & Audit Trail Tests', () => {
     });
 
     it('When a slot in date range becomes available, earliest waiting patient is notified', async () => {
-      // Simulate cancellation trigger
+      // Simulate slot becoming available via cancellation before triggering waitlist sweep
+      candidateSlot.isBooked = false;
+      await candidateSlot.save();
+
       const candidate = await waitlistService.processCancellation(doctor1Profile._id, candidateSlot.slotStart);
 
       expect(candidate).toBeDefined();
@@ -351,6 +354,28 @@ describe('Phase 7: Reviews, Waitlist & Audit Trail Tests', () => {
       // Verify waitlist status changed to claimed
       const updatedWaitlist = await Waitlist.findById(waitlistEntryId);
       expect(updatedWaitlist.status).toBe('claimed');
+    });
+
+    it('POST /api/v1/waitlists should immediately mark status as notified when open slots already exist', async () => {
+      const openDate = new Date(Date.now() + 6 * 24 * 60 * 60 * 1000);
+      await AppointmentSlot.create({
+        doctorId: doctor1Profile._id,
+        slotStart: openDate,
+        slotEnd: new Date(openDate.getTime() + 30 * 60 * 1000),
+        isBooked: false,
+      });
+
+      const res = await request(app)
+        .post('/api/v1/waitlists')
+        .set('Authorization', `Bearer ${patient1Token}`)
+        .send({
+          doctorId: doctor1Profile._id.toString(),
+        });
+
+      expect(res.statusCode).toBe(201);
+      expect(res.body.success).toBe(true);
+      expect(res.body.data.status).toBe('notified');
+      expect(res.body.data.openSlotCount).toBeGreaterThanOrEqual(1);
     });
   });
 
