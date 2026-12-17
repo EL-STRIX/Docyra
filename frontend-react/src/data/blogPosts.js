@@ -6,7 +6,7 @@ export const BLOG_POSTS = [
     category: 'Cardiology',
     readTime: '5 min read',
     date: 'Sep 18, 2026',
-    author: 'Dr. John Watson, MD',
+    author: 'Dr. Arvind Sharma, MD',
     excerpt: 'Cardiologists emphasize that early detection and routine arterial screenings significantly decrease long-term risks. Here is what modern diagnostics look for.',
     content: `
 Cardiovascular wellness remains the cornerstone of comprehensive health. While genetic predispositions play a recognized role, proactive lifestyle adaptations and regular clinical diagnostics can prevent up to 80% of premature cardiac events.
@@ -34,7 +34,7 @@ Establishing a baseline with a certified cardiologist allows for personalized ri
     category: 'Pediatrics',
     readTime: '4 min read',
     date: 'Sep 12, 2026',
-    author: 'Dr. Meredith Grey, MD',
+    author: 'Dr. Kavita Iyer, MD',
     excerpt: 'Learn how to differentiate between common viral colds and allergic rhinitis in growing children, plus safe pediatric care recommendations.',
     content: `
 Seasonal allergies in children can often mimic standard upper respiratory infections. As school terms begin, pediatricians see a noticeable spike in childhood allergic rhinitis.
@@ -53,7 +53,7 @@ Seasonal allergies in children can often mimic standard upper respiratory infect
   {
     id: 'why-atomic-scheduling-matters',
     slug: 'why-atomic-scheduling-matters',
-    title: 'Why Real-Time Atomic Scheduling is Revolutionizing Healthcare',
+    title: 'Why Real-Time Atomic Scheduling Matters in Healthcare',
     category: 'Healthcare Tech',
     readTime: '6 min read',
     date: 'Aug 28, 2026',
