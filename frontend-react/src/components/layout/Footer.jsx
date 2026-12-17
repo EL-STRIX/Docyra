@@ -1,103 +1,96 @@
 import { Link } from 'react-router-dom';
-import { ShieldCheck, Lock, HeartHandshake, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import Logo from '../common/Logo.jsx';
 
 export function Footer() {
   return (
-    <footer className="bg-brand-primary text-white pt-16 pb-12 border-t border-teal-800">
+    <footer className="bg-brand-primary text-white pt-10 pb-6 border-t border-white/10">
       <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-10 pb-12 border-b border-teal-800/80">
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-8 pb-8 border-b border-white/10">
           {/* Brand Col */}
-          <div className="lg:col-span-2 space-y-4">
+          <div className="lg:col-span-2 space-y-3">
             <Logo isLight className="text-white" />
-            <p className="text-sm text-teal-100/90 leading-relaxed max-w-sm">
-              Docyra is a next-generation healthcare platform connecting patients directly with vetted partner clinics and licensed specialists. Built on real-time atomic scheduling with zero double-booking risk.
+            <p className="text-sm text-teal-100/85 leading-6 max-w-sm">
+              Verified partner clinics and real-time slot booking with atomic double-booking protection.
             </p>
-            <div className="flex flex-wrap items-center gap-3 pt-2">
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-800/60 border border-teal-700/60 text-xs text-teal-200">
-                <ShieldCheck className="w-3.5 h-3.5 text-brand-accent" />
-                <span>Vetted Clinics</span>
-              </div>
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-teal-800/60 border border-teal-700/60 text-xs text-teal-200">
-                <Lock className="w-3.5 h-3.5 text-brand-accent" />
-                <span>GDPR & HIPAA Aligned</span>
-              </div>
-            </div>
           </div>
 
-          {/* Quick Links */}
+          {/* Discovery */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-teal-300">
+            <h4 className="text-xs font-medium text-teal-200/80">
               Discovery
             </h4>
-            <ul className="space-y-2 text-sm text-teal-100">
+            <ul className="space-y-2 text-sm text-teal-100/90">
               <li>
-                <Link to="/clinics" className="hover:text-white transition-colors">
-                  Partner Clinics
+                <Link to="/clinics" className="hover:text-white transition-colors duration-150">
+                  Partner clinics
                 </Link>
               </li>
               <li>
-                <Link to="/doctors" className="hover:text-white transition-colors">
-                  Find Doctors
+                <Link to="/doctors" className="hover:text-white transition-colors duration-150">
+                  Find doctors
                 </Link>
               </li>
               <li>
-                <Link to="/specializations" className="hover:text-white transition-colors">
-                  Medical Specializations
+                <Link to="/specializations" className="hover:text-white transition-colors duration-150">
+                  Specializations
                 </Link>
               </li>
               <li>
-                <Link to="/blog" className="hover:text-white transition-colors">
-                  Health Articles
-                </Link>
-              </li>
-            </ul>
-          </div>
-
-          {/* Clinicians & Partners */}
-          <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-teal-300">
-              For Practitioners
-            </h4>
-            <ul className="space-y-2 text-sm text-teal-100">
-              <li>
-                <Link to="/doctors/apply" className="hover:text-white transition-colors inline-flex items-center gap-1">
-                  <span>Doctor Application</span>
-                  <ArrowUpRight className="w-3 h-3 text-brand-accent" />
-                </Link>
-              </li>
-              <li>
-                <Link to="/contact" className="hover:text-white transition-colors">
-                  Clinic Onboarding Inquiry
+                <Link to="/blog" className="hover:text-white transition-colors duration-150">
+                  Health articles
                 </Link>
               </li>
             </ul>
           </div>
 
-          {/* Legal & Trust */}
+          {/* For Practitioners */}
           <div className="space-y-3">
-            <h4 className="text-xs font-bold uppercase tracking-wider text-teal-300">
-              Trust & Legal
+            <h4 className="text-xs font-medium text-teal-200/80">
+              For practitioners
             </h4>
-            <ul className="space-y-2 text-sm text-teal-100">
+            <ul className="space-y-2 text-sm text-teal-100/90">
               <li>
-                <Link to="/privacy" className="hover:text-white transition-colors">
-                  Privacy Policy
+                <Link
+                  to="/doctors/apply"
+                  className="hover:text-white transition-colors duration-150 inline-flex items-center gap-1"
+                >
+                  <span>Doctor application</span>
+                  <ArrowUpRight className="w-4 h-4 text-teal-200/80" strokeWidth={1.5} />
                 </Link>
               </li>
               <li>
-                <Link to="/terms" className="hover:text-white transition-colors">
-                  Terms of Service
+                <Link to="/contact" className="hover:text-white transition-colors duration-150">
+                  Clinic onboarding
+                </Link>
+              </li>
+            </ul>
+          </div>
+
+          {/* Trust & Legal */}
+          <div className="space-y-3">
+            <h4 className="text-xs font-medium text-teal-200/80">
+              Trust &amp; legal
+            </h4>
+            <ul className="space-y-2 text-sm text-teal-100/90">
+              <li>
+                <Link to="/privacy" className="hover:text-white transition-colors duration-150">
+                  Privacy policy
                 </Link>
               </li>
               <li>
-                <Link to="/about" className="hover:text-white transition-colors">
-                  About Our Mission
+                <Link to="/terms" className="hover:text-white transition-colors duration-150">
+                  Terms of service
                 </Link>
               </li>
               <li>
-                <Link to="/contact" className="hover:text-white transition-colors">
-                  Contact Support
+                <Link to="/about" className="hover:text-white transition-colors duration-150">
+                  About Docyra
+                </Link>
+              </li>
+              <li>
+                <Link to="/contact" className="hover:text-white transition-colors duration-150">
+                  Contact support
                 </Link>
               </li>
             </ul>
@@ -105,17 +98,14 @@ export function Footer() {
         </div>
 
         {/* Bottom Bar */}
-        <div className="pt-8 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-teal-200/80">
-          <div className="flex items-center gap-2">
-            <HeartHandshake className="w-4 h-4 text-brand-accent" />
-            <span>&copy; {new Date().getFullYear()} Docyra Healthcare Platform. All rights reserved.</span>
-          </div>
+        <div className="pt-6 flex flex-col sm:flex-row items-center justify-between gap-4 text-xs text-teal-100/75 tabular-nums">
+          <span>&copy; {new Date().getFullYear()} Docyra Healthcare Platform</span>
           <div className="flex items-center gap-6">
-            <span className="flex items-center gap-1.5">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
-              Scheduling Network: Active
+            <span className="inline-flex items-center gap-2">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              Scheduling network: Active
             </span>
-            <span>Default Locale: INR (₹)</span>
+            <span>Currency: INR (₹)</span>
           </div>
         </div>
       </div>
