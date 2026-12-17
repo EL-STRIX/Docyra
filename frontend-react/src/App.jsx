@@ -1,3 +1,4 @@
+import { Suspense, lazy } from 'react';
 import { Routes, Route } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext.jsx';
 import { SocketProvider } from './context/SocketContext.jsx';
@@ -5,46 +6,58 @@ import ProtectedRoute from './components/auth/ProtectedRoute.jsx';
 
 import PublicLayout from './components/layout/PublicLayout.jsx';
 import AuthenticatedLayout from './components/layout/AuthenticatedLayout.jsx';
-
-// Public Marketing & Discovery Pages
 import HomePage from './pages/public/HomePage.jsx';
-import AboutPage from './pages/public/AboutPage.jsx';
-import SpecializationsPage from './pages/public/SpecializationsPage.jsx';
-import ClinicsPage from './pages/public/ClinicsPage.jsx';
-import ClinicDetailPage from './pages/public/ClinicDetailPage.jsx';
-import DoctorsPage from './pages/public/DoctorsPage.jsx';
-import DoctorProfilePage from './pages/public/DoctorProfilePage.jsx';
-import DoctorApplyPage from './pages/public/DoctorApplyPage.jsx';
-import BlogPage from './pages/public/BlogPage.jsx';
-import BlogDetailPage from './pages/public/BlogDetailPage.jsx';
-import ContactPage from './pages/public/ContactPage.jsx';
-import PrivacyPage from './pages/public/PrivacyPage.jsx';
-import TermsPage from './pages/public/TermsPage.jsx';
-import NotFoundPage from './pages/public/NotFoundPage.jsx';
 
-// Auth Pages
-import RegisterPage from './pages/auth/RegisterPage.jsx';
-import LoginPage from './pages/auth/LoginPage.jsx';
-import VerifyEmailPage from './pages/auth/VerifyEmailPage.jsx';
-import ForgotPasswordPage from './pages/auth/ForgotPasswordPage.jsx';
-import ResetPasswordPage from './pages/auth/ResetPasswordPage.jsx';
+// Public Marketing & Discovery Pages (code-split)
+const AboutPage = lazy(() => import('./pages/public/AboutPage.jsx'));
+const SpecializationsPage = lazy(() => import('./pages/public/SpecializationsPage.jsx'));
+const ClinicsPage = lazy(() => import('./pages/public/ClinicsPage.jsx'));
+const ClinicDetailPage = lazy(() => import('./pages/public/ClinicDetailPage.jsx'));
+const DoctorsPage = lazy(() => import('./pages/public/DoctorsPage.jsx'));
+const DoctorProfilePage = lazy(() => import('./pages/public/DoctorProfilePage.jsx'));
+const DoctorApplyPage = lazy(() => import('./pages/public/DoctorApplyPage.jsx'));
+const BlogPage = lazy(() => import('./pages/public/BlogPage.jsx'));
+const BlogDetailPage = lazy(() => import('./pages/public/BlogDetailPage.jsx'));
+const ContactPage = lazy(() => import('./pages/public/ContactPage.jsx'));
+const PrivacyPage = lazy(() => import('./pages/public/PrivacyPage.jsx'));
+const TermsPage = lazy(() => import('./pages/public/TermsPage.jsx'));
+const NotFoundPage = lazy(() => import('./pages/public/NotFoundPage.jsx'));
 
-// Patient Portal Pages (Screen 20 to Screen 28)
-import DashboardPage from './pages/patient/DashboardPage.jsx';
-import BookingFlowPage from './pages/patient/BookingFlowPage.jsx';
-import AppointmentDetailPage from './pages/patient/AppointmentDetailPage.jsx';
-import WaitlistPage from './pages/patient/WaitlistPage.jsx';
-import DependentsPage from './pages/patient/DependentsPage.jsx';
-import ReviewsPage from './pages/patient/ReviewsPage.jsx';
-import NotificationsPage from './pages/patient/NotificationsPage.jsx';
-import ProfilePage from './pages/patient/ProfilePage.jsx';
-import PrivacyDataPage from './pages/patient/PrivacyDataPage.jsx';
+// Auth Pages (code-split)
+const RegisterPage = lazy(() => import('./pages/auth/RegisterPage.jsx'));
+const LoginPage = lazy(() => import('./pages/auth/LoginPage.jsx'));
+const VerifyEmailPage = lazy(() => import('./pages/auth/VerifyEmailPage.jsx'));
+const ForgotPasswordPage = lazy(() => import('./pages/auth/ForgotPasswordPage.jsx'));
+const ResetPasswordPage = lazy(() => import('./pages/auth/ResetPasswordPage.jsx'));
+
+// Patient Portal Pages (code-split)
+const DashboardPage = lazy(() => import('./pages/patient/DashboardPage.jsx'));
+const BookingFlowPage = lazy(() => import('./pages/patient/BookingFlowPage.jsx'));
+const AppointmentDetailPage = lazy(() => import('./pages/patient/AppointmentDetailPage.jsx'));
+const WaitlistPage = lazy(() => import('./pages/patient/WaitlistPage.jsx'));
+const DependentsPage = lazy(() => import('./pages/patient/DependentsPage.jsx'));
+const ReviewsPage = lazy(() => import('./pages/patient/ReviewsPage.jsx'));
+const NotificationsPage = lazy(() => import('./pages/patient/NotificationsPage.jsx'));
+const ProfilePage = lazy(() => import('./pages/patient/ProfilePage.jsx'));
+const PrivacyDataPage = lazy(() => import('./pages/patient/PrivacyDataPage.jsx'));
+
+function RouteLoader() {
+  return (
+    <div className="min-h-[50vh] flex items-center justify-center">
+      <div className="flex flex-col items-center gap-3 text-neutral-text-secondary">
+        <div className="w-7 h-7 border-2 border-brand-primary border-t-transparent rounded-full animate-spin" />
+        <span className="text-xs">Loading view...</span>
+      </div>
+    </div>
+  );
+}
 
 function App() {
   return (
     <AuthProvider>
       <SocketProvider>
-        <Routes>
+        <Suspense fallback={<RouteLoader />}>
+          <Routes>
             {/* Public Marketing & Discovery Routes with PublicLayout */}
             <Route element={<PublicLayout />}>
               <Route path="/" element={<HomePage />} />
@@ -89,8 +102,16 @@ function App() {
             </Route>
 
             {/* Catch-all 404 Route */}
-            <Route path="*" element={<PublicLayout><NotFoundPage /></PublicLayout>} />
+            <Route
+              path="*"
+              element={
+                <PublicLayout>
+                  <NotFoundPage />
+                </PublicLayout>
+              }
+            />
           </Routes>
+        </Suspense>
       </SocketProvider>
     </AuthProvider>
   );

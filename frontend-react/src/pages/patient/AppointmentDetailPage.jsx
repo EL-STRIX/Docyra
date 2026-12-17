@@ -3,18 +3,13 @@ import { useParams, Link } from 'react-router-dom';
 import { format, differenceInHours } from 'date-fns';
 import {
   Clock,
-  CheckCircle2,
   XCircle,
   AlertCircle,
   ArrowLeft,
   ArrowRight,
-  Star,
   AlertTriangle,
   RotateCcw,
   FileText,
-  Pill,
-  ExternalLink,
-  Activity,
   Printer,
   Calendar,
   User,
@@ -28,6 +23,10 @@ import reviewsApi from '../../services/reviews.api.js';
 import useSocketEvent from '../../context/useSocketEvent.js';
 import useSocket from '../../context/useSocket.js';
 import { formatAddress } from '../../utils/formatAddress.js';
+import { printPrescriptionSlip, printTestsSlip } from '../../utils/printSlips.js';
+import { formatDoctorName, getApiErrorMessage } from '../../utils/formatters.js';
+import AppointmentClinicalRecords from '../../components/patient/appointment/AppointmentClinicalRecords.jsx';
+import AppointmentReviewSection from '../../components/patient/appointment/AppointmentReviewSection.jsx';
 
 export function AppointmentDetailPage() {
   const { id } = useParams();
@@ -41,11 +40,13 @@ export function AppointmentDetailPage() {
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
 
   // Review state
   const [rating, setRating] = useState(5);
   const [comment, setComment] = useState('');
   const [submittingReview, setSubmittingReview] = useState(false);
+  const [reviewError, setReviewError] = useState(null);
   const [submittedReview, setSubmittedReview] = useState(null);
 
   const fetchAppointment = useCallback(async () => {
@@ -57,7 +58,7 @@ export function AppointmentDetailPage() {
         setError('Appointment record not found');
       }
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'Failed to load appointment');
+      setError(getApiErrorMessage(err, 'Failed to load appointment'));
     } finally {
       setLoading(false);
     }
@@ -75,6 +76,7 @@ export function AppointmentDetailPage() {
   });
 
   const handleCancel = async () => {
+    setCancelError(null);
     setCancelling(true);
     try {
       const res = await appointmentsApi.cancelAppointment(id, {
@@ -85,8 +87,7 @@ export function AppointmentDetailPage() {
         setCancelModalOpen(false);
         fetchAppointment();
         if (addNotification) {
-          const docUser = appointment?.doctorId?.userId || {};
-          const docName = docUser.name || appointment?.doctorId?.name || 'your doctor';
+          const docName = formatDoctorName(appointment?.doctorId, 'your doctor');
           const dateStr = appointment?.slotStart
             ? format(new Date(appointment.slotStart), 'dd MMM yyyy')
             : 'the scheduled date';
@@ -94,7 +95,7 @@ export function AppointmentDetailPage() {
             type: 'appointment:cancelled',
             category: 'appointment',
             title: 'Appointment Cancelled',
-            message: `Your appointment with Dr. ${docName.replace(/^Dr\.\s*/i, '')} on ${dateStr} has been cancelled.`,
+            message: `Your appointment with ${docName} on ${dateStr} has been cancelled.`,
             link: '/dashboard',
             actionLabel: 'View Appointments',
             data: { appointmentId: id, ...appointment },
@@ -102,7 +103,7 @@ export function AppointmentDetailPage() {
         }
       }
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Failed to cancel appointment');
+      setCancelError(getApiErrorMessage(err, 'Failed to cancel appointment'));
     } finally {
       setCancelling(false);
     }
@@ -110,6 +111,7 @@ export function AppointmentDetailPage() {
 
   const handleReviewSubmit = async (e) => {
     e.preventDefault();
+    setReviewError(null);
     setSubmittingReview(true);
     try {
       const res = await reviewsApi.submitReview({
@@ -124,27 +126,23 @@ export function AppointmentDetailPage() {
         setSubmittedReview(created);
         fetchAppointment();
         if (addNotification) {
-          const docUser = appointment?.doctorId?.userId || {};
-          const docName = docUser.name || appointment?.doctorId?.name || 'the specialist';
+          const docName = formatDoctorName(appointment?.doctorId, 'the specialist');
           addNotification({
             type: 'review:submitted',
             category: 'review',
             title: 'Review Published',
-            message: `Your ${rating}-star feedback for Dr. ${docName.replace(/^Dr\.\s*/i, '')} has been published.`,
+            message: `Your ${rating}-star feedback for ${docName} has been published.`,
             link: '/reviews',
             actionLabel: 'My Reviews',
           });
         }
       }
     } catch (err) {
-      const msg =
-        err.response?.data?.error?.message ||
-        err.response?.data?.message ||
-        'Failed to submit review';
+      const msg = getApiErrorMessage(err, 'Failed to submit review');
       if (msg.toLowerCase().includes('already been submitted')) {
         fetchAppointment();
       }
-      alert(msg);
+      setReviewError(msg);
     } finally {
       setSubmittingReview(false);
     }
@@ -299,235 +297,32 @@ export function AppointmentDetailPage() {
   };
 
   const printMedicines = () => {
-    if (!appointment) return;
-    const clinicName = clinic.name || 'Docyra Healthcare Partner';
-    const clinicAddress = formatAddress(clinic.address, doctorProfile.clinicAddress || '');
-    const clinicPhone = clinic.contactPhone || '';
-    const dateStr = format(new Date(appointment.slotStart), 'dd MMM yyyy');
-    const medicines = appointment.prescription?.medicines || [];
-
-    const rowsHtml = medicines
-      .map(
-        (m, idx) => `
-      <tr>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: center; color: #6B7280;">${idx + 1}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; font-weight: 700; color: #111827;">${m.name}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #374151;">${m.dosage || '-'}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #374151;">${m.frequency || '-'}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #374151;">${m.duration || '-'}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #4B5563;">${m.instructions || 'As advised'}</td>
-      </tr>
-    `
-      )
-      .join('');
-
-    const adviceHtml = appointment.prescription?.generalAdvice
-      ? `
-      <div style="margin-top: 20px; padding: 12px 16px; background: #F8FAFC; border-left: 4px solid #0F5C54; border-radius: 4px;">
-        <strong style="color: #0F5C54; font-size: 13px; text-transform: uppercase;">Doctor's General Advice:</strong>
-        <p style="margin: 4px 0 0; color: #334155; font-size: 13px; line-height: 1.5;">${appointment.prescription.generalAdvice}</p>
-      </div>
-    `
-      : '';
-
-    const followUpHtml = appointment.prescription?.followUpDate
-      ? `
-      <div style="margin-top: 10px; font-size: 12px; color: #475569;">
-        <strong>Follow-up Recommendation:</strong> ${appointment.prescription.followUpDate}
-      </div>
-    `
-      : '';
-
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Prescription Dispensing Slip - #${appointment._id.slice(-6)}</title>
-        <style>
-          @page { size: A4 portrait; margin: 15mm; }
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #1F2937; margin: 0; padding: 10px; }
-          .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0F5C54; padding-bottom: 14px; margin-bottom: 16px; }
-          .clinic-name { font-size: 20px; font-weight: 800; color: #0F5C54; margin: 0; }
-          .clinic-sub { font-size: 12px; color: #6B7280; margin-top: 3px; }
-          .badge-dispense { font-size: 11px; font-weight: 800; background: #E6F4F1; color: #0F5C54; padding: 4px 10px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
-          .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #F9FAFB; padding: 12px 16px; border-radius: 8px; border: 1px solid #E5E7EB; margin-bottom: 20px; font-size: 12px; }
-          .meta-item { margin-bottom: 4px; }
-          .meta-lbl { color: #6B7280; font-weight: 600; width: 110px; display: inline-block; }
-          .meta-val { font-weight: 700; color: #111827; }
-          .table-title { font-size: 13px; font-weight: 800; color: #0F5C54; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
-          table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
-          th { background: #0F5C54; color: #FFFFFF; padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
-          .footer { margin-top: 40px; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 20px; border-top: 1px solid #E5E7EB; font-size: 11px; color: #6B7280; }
-          .sig-line { border-top: 1px solid #9CA3AF; width: 180px; text-align: center; padding-top: 6px; font-weight: 600; color: #111827; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div>
-            <h1 class="clinic-name">${clinicName}</h1>
-            <div class="clinic-sub">${clinicAddress} ${clinicPhone ? '• Tel: ' + clinicPhone : ''}</div>
-          </div>
-          <div style="text-align: right;">
-            <div class="badge-dispense">Prescription Slip</div>
-            <div style="font-size: 11px; color: #6B7280; margin-top: 4px;">Ref #${appointment._id.slice(-6)} • ${dateStr}</div>
-          </div>
-        </div>
-
-        <div class="meta-grid">
-          <div>
-            <div class="meta-item"><span class="meta-lbl">Patient Name:</span> <span class="meta-val">${patientName}</span></div>
-            <div class="meta-item"><span class="meta-lbl">Age / Gender:</span> <span class="meta-val">${patientAge || '-'} ${patientGender ? '/ ' + patientGender.toUpperCase() : ''}</span></div>
-            ${patientPhone ? `<div class="meta-item"><span class="meta-lbl">Phone:</span> <span class="meta-val">${patientPhone}</span></div>` : ''}
-          </div>
-          <div>
-            <div class="meta-item"><span class="meta-lbl">Doctor:</span> <span class="meta-val">${doctorName}</span></div>
-            <div class="meta-item"><span class="meta-lbl">Specialty:</span> <span class="meta-val">${doctorSpecialization}</span></div>
-            <div class="meta-item"><span class="meta-lbl">Consultation:</span> <span class="meta-val">${dateStr}</span></div>
-          </div>
-        </div>
-
-        <div class="table-title">Prescribed Medications</div>
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 40px; text-align: center;">#</th>
-              <th>Medicine Name</th>
-              <th>Dosage</th>
-              <th>Frequency</th>
-              <th>Duration</th>
-              <th>Instructions</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rowsHtml}
-          </tbody>
-        </table>
-
-        ${adviceHtml}
-        ${followUpHtml}
-
-        <div class="footer">
-          <div>Docyra Healthcare • Generated on ${new Date().toLocaleDateString('en-IN')}</div>
-          <div class="sig-line">Doctor / Pharmacist Signature</div>
-        </div>
-      </body>
-      </html>
-    `;
-
-    const printWin = window.open('', '_blank', 'width=800,height=900');
-    if (printWin) {
-      printWin.document.open();
-      printWin.document.write(htmlContent);
-      printWin.document.close();
-      setTimeout(() => {
-        printWin.focus();
-        printWin.print();
-      }, 350);
-    }
+    printPrescriptionSlip({
+      appointment,
+      clinic,
+      doctorProfile,
+      doctorName,
+      doctorSpecialization,
+      patientName,
+      patientAge,
+      patientGender,
+      patientPhone,
+    });
   };
 
   const printTests = () => {
-    if (!appointment) return;
-    const clinicName = clinic.name || 'Docyra Healthcare Partner';
-    const clinicAddress = formatAddress(clinic.address, doctorProfile.clinicAddress || '');
-    const clinicPhone = clinic.contactPhone || '';
-    const dateStr = format(new Date(appointment.slotStart), 'dd MMM yyyy');
-    const tests = appointment.medicalTests || [];
-
-    const rowsHtml = tests
-      .map(
-        (t, idx) => `
-      <tr>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: center; color: #6B7280;">${idx + 1}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; font-weight: 700; color: #111827;">${t.testName}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #374151;">${t.instructions || 'Routine evaluation as requested'}</td>
-        <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: center; text-transform: uppercase; font-weight: 600; color: #0F5C54;">${formatTestStatus(t.status)}</td>
-      </tr>
-    `
-      )
-      .join('');
-
-    const htmlContent = `
-      <!DOCTYPE html>
-      <html>
-      <head>
-        <title>Diagnostic Tests Requisition - #${appointment._id.slice(-6)}</title>
-        <style>
-          @page { size: A4 portrait; margin: 15mm; }
-          body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif; color: #1F2937; margin: 0; padding: 10px; }
-          .header { display: flex; justify-content: space-between; align-items: flex-start; border-bottom: 2px solid #0F5C54; padding-bottom: 14px; margin-bottom: 16px; }
-          .clinic-name { font-size: 20px; font-weight: 800; color: #0F5C54; margin: 0; }
-          .clinic-sub { font-size: 12px; color: #6B7280; margin-top: 3px; }
-          .badge-lab { font-size: 11px; font-weight: 800; background: #E6F4F1; color: #0F5C54; padding: 4px 10px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
-          .meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; background: #F9FAFB; padding: 12px 16px; border-radius: 8px; border: 1px solid #E5E7EB; margin-bottom: 20px; font-size: 12px; }
-          .meta-item { margin-bottom: 4px; }
-          .meta-lbl { color: #6B7280; font-weight: 600; width: 110px; display: inline-block; }
-          .meta-val { font-weight: 700; color: #111827; }
-          .table-title { font-size: 13px; font-weight: 800; color: #0F5C54; text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 8px; }
-          table { width: 100%; border-collapse: collapse; font-size: 12px; text-align: left; }
-          th { background: #0F5C54; color: #FFFFFF; padding: 8px 10px; font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; }
-          .footer { margin-top: 50px; display: flex; justify-content: space-between; align-items: flex-end; padding-top: 20px; border-top: 1px solid #E5E7EB; font-size: 11px; color: #6B7280; }
-          .sig-line { border-top: 1px solid #9CA3AF; width: 180px; text-align: center; padding-top: 6px; font-weight: 600; color: #111827; }
-        </style>
-      </head>
-      <body>
-        <div class="header">
-          <div>
-            <h1 class="clinic-name">${clinicName}</h1>
-            <div class="clinic-sub">${clinicAddress} ${clinicPhone ? '• Tel: ' + clinicPhone : ''}</div>
-          </div>
-          <div style="text-align: right;">
-            <div class="badge-lab">Diagnostic / Lab Requisition Slip</div>
-            <div style="font-size: 11px; color: #6B7280; margin-top: 4px;">Ref #${appointment._id.slice(-6)} • ${dateStr}</div>
-          </div>
-        </div>
-
-        <div class="meta-grid">
-          <div>
-            <div class="meta-item"><span class="meta-lbl">Patient Name:</span> <span class="meta-val">${patientName}</span></div>
-            <div class="meta-item"><span class="meta-lbl">Age / Gender:</span> <span class="meta-val">${patientAge || '-'} ${patientGender ? '/ ' + patientGender.toUpperCase() : ''}</span></div>
-            ${patientPhone ? `<div class="meta-item"><span class="meta-lbl">Phone:</span> <span class="meta-val">${patientPhone}</span></div>` : ''}
-          </div>
-          <div>
-            <div class="meta-item"><span class="meta-lbl">Referring Doctor:</span> <span class="meta-val">${doctorName}</span></div>
-            <div class="meta-item"><span class="meta-lbl">Department:</span> <span class="meta-val">${doctorSpecialization}</span></div>
-            <div class="meta-item"><span class="meta-lbl">Date Advised:</span> <span class="meta-val">${dateStr}</span></div>
-          </div>
-        </div>
-
-        <div class="table-title">Advised Diagnostic Tests</div>
-        <table>
-          <thead>
-            <tr>
-              <th style="width: 40px; text-align: center;">#</th>
-              <th>Test Name</th>
-              <th>Clinical Notes / Instructions</th>
-              <th style="width: 120px; text-align: center;">Current Status</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rowsHtml}
-          </tbody>
-        </table>
-
-        <div class="footer">
-          <div>Requisitioned via Docyra Healthcare • Generated on ${new Date().toLocaleDateString('en-IN')}</div>
-          <div class="sig-line">Lab Technician / Pathologist Signature</div>
-        </div>
-      </body>
-      </html>
-    `;
-
-    const printWin = window.open('', '_blank', 'width=800,height=900');
-    if (printWin) {
-      printWin.document.open();
-      printWin.document.write(htmlContent);
-      printWin.document.close();
-      setTimeout(() => {
-        printWin.focus();
-        printWin.print();
-      }, 350);
-    }
+    printTestsSlip({
+      appointment,
+      clinic,
+      doctorProfile,
+      doctorName,
+      doctorSpecialization,
+      patientName,
+      patientAge,
+      patientGender,
+      patientPhone,
+      formatTestStatus,
+    });
   };
 
   const timelineSteps = isCancelledOrMissed
@@ -796,324 +591,25 @@ export function AppointmentDetailPage() {
             </div>
           </div>
 
-          {/* Doctor's Clinical Notes */}
-          {appointment.notes && (
-            <div className="bg-white rounded-2xl border border-neutral-border p-6 space-y-3">
-              <div className="flex items-center justify-between flex-wrap gap-2">
-                <div className="flex items-center gap-2">
-                  <FileText className="w-4 h-4 text-brand-primary" strokeWidth={1.5} />
-                  <h2 className="text-base font-semibold text-neutral-text-primary">
-                    Clinical notes
-                  </h2>
-                </div>
-                <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-neutral-bg text-neutral-text-secondary border border-neutral-border">
-                  Physician record · Read-only
-                </span>
-              </div>
-              <div className="p-4 rounded-xl bg-neutral-bg border border-neutral-border text-sm text-neutral-text-primary whitespace-pre-wrap leading-6">
-                {appointment.notes}
-              </div>
-            </div>
-          )}
+          <AppointmentClinicalRecords
+            appointment={appointment}
+            onPrintMedicines={printMedicines}
+            onPrintTests={printTests}
+            formatTestStatus={formatTestStatus}
+            getTestStatusBadgeClass={getTestStatusBadgeClass}
+          />
 
-          {/* Prescribed Medicines */}
-          {appointment.prescription &&
-            (appointment.prescription.medicines?.length > 0 ||
-              appointment.prescription.generalAdvice) && (
-              <div className="bg-white rounded-2xl border border-neutral-border p-6 space-y-4">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                  <div className="flex items-center gap-2">
-                    <Pill className="w-4 h-4 text-brand-primary" strokeWidth={1.5} />
-                    <h2 className="text-base font-semibold text-neutral-text-primary">
-                      Prescribed medicines
-                    </h2>
-                  </div>
-
-                  <button
-                    type="button"
-                    onClick={printMedicines}
-                    className="h-8 px-3 rounded-lg border border-neutral-border bg-white hover:border-brand-primary text-xs font-medium text-neutral-text-primary hover:text-brand-primary inline-flex items-center gap-1.5 self-start sm:self-auto transition-colors duration-150 cursor-pointer"
-                  >
-                    <Printer className="w-3.5 h-3.5" strokeWidth={1.5} />
-                    <span>Print medicine list</span>
-                  </button>
-                </div>
-
-                {appointment.prescription.medicines?.length > 0 && (
-                  <div className="overflow-x-auto rounded-xl border border-neutral-border">
-                    <table className="w-full text-xs text-left">
-                      <thead className="bg-neutral-bg border-b border-neutral-border text-neutral-text-secondary">
-                        <tr>
-                          <th className="py-2.5 px-3 font-medium">Medicine</th>
-                          <th className="py-2.5 px-3 font-medium">Dosage</th>
-                          <th className="py-2.5 px-3 font-medium">Frequency</th>
-                          <th className="py-2.5 px-3 font-medium">Duration</th>
-                          <th className="py-2.5 px-3 font-medium">Instructions</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-neutral-border">
-                        {appointment.prescription.medicines.map((m, idx) => (
-                          <tr
-                            key={idx}
-                            className="hover:bg-neutral-bg/60 transition-colors duration-150"
-                          >
-                            <td className="py-3 px-3 font-semibold text-neutral-text-primary">
-                              {m.name}
-                            </td>
-                            <td className="py-3 px-3 text-neutral-text-secondary tabular-nums">
-                              {m.dosage || '-'}
-                            </td>
-                            <td className="py-3 px-3">
-                              <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-neutral-bg text-neutral-text-primary border border-neutral-border tabular-nums">
-                                {m.frequency || '-'}
-                              </span>
-                            </td>
-                            <td className="py-3 px-3 text-neutral-text-secondary tabular-nums">
-                              {m.duration || '-'}
-                            </td>
-                            <td className="py-3 px-3 text-neutral-text-secondary">
-                              {m.instructions || 'As advised'}
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {appointment.prescription.generalAdvice && (
-                  <div className="p-4 rounded-xl bg-neutral-bg border border-neutral-border border-l-4 border-l-brand-primary text-xs space-y-1">
-                    <span className="font-medium text-brand-primary block">Clinical advice</span>
-                    <p className="text-neutral-text-secondary leading-5">
-                      {appointment.prescription.generalAdvice}
-                    </p>
-                  </div>
-                )}
-
-                {appointment.prescription.followUpDate && (
-                  <div className="text-xs text-neutral-text-secondary">
-                    <span className="font-medium text-neutral-text-primary">
-                      Recommended follow-up date:{' '}
-                    </span>
-                    <span className="tabular-nums">{appointment.prescription.followUpDate}</span>
-                  </div>
-                )}
-              </div>
-            )}
-
-          {/* Advised Diagnostic & Lab Tests */}
-          {appointment.medicalTests?.length > 0 && (
-            <div className="bg-white rounded-2xl border border-neutral-border p-6 space-y-4">
-              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                <div className="flex items-center gap-2">
-                  <Activity className="w-4 h-4 text-brand-primary" strokeWidth={1.5} />
-                  <h2 className="text-base font-semibold text-neutral-text-primary">
-                    Advised diagnostic &amp; lab tests
-                  </h2>
-                </div>
-
-                <button
-                  type="button"
-                  onClick={printTests}
-                  className="h-8 px-3 rounded-lg border border-neutral-border bg-white hover:border-brand-primary text-xs font-medium text-neutral-text-primary hover:text-brand-primary inline-flex items-center gap-1.5 self-start sm:self-auto transition-colors duration-150 cursor-pointer"
-                >
-                  <Printer className="w-3.5 h-3.5" strokeWidth={1.5} />
-                  <span>Print lab tests</span>
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {appointment.medicalTests.map((test, idx) => (
-                  <div
-                    key={idx}
-                    className="p-4 rounded-xl border border-neutral-border bg-neutral-bg/60 space-y-3"
-                  >
-                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                      <div className="flex flex-wrap items-center gap-2.5">
-                        <div className="w-7 h-7 rounded-lg bg-brand-primary-light text-brand-primary flex items-center justify-center shrink-0">
-                          <Activity className="w-4 h-4" strokeWidth={1.5} />
-                        </div>
-                        <span className="font-semibold text-sm text-neutral-text-primary">
-                          {test.testName}
-                        </span>
-                        <span
-                          className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${getTestStatusBadgeClass(
-                            test.status
-                          )}`}
-                        >
-                          {formatTestStatus(test.status)}
-                        </span>
-                      </div>
-
-                      {test.resultFileUrl ? (
-                        <a
-                          href={test.resultFileUrl}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-brand-primary-light text-brand-primary hover:bg-teal-100 border border-brand-primary/20 text-xs font-medium transition-colors duration-150 self-start sm:self-auto"
-                        >
-                          <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
-                          <span>View lab report</span>
-                          <ExternalLink className="w-3 h-3" strokeWidth={1.5} />
-                        </a>
-                      ) : (
-                        <span className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg font-medium self-start sm:self-auto">
-                          Report pending clinic upload
-                        </span>
-                      )}
-                    </div>
-
-                    {test.instructions && (
-                      <p className="text-xs text-neutral-text-secondary">
-                        <span className="font-medium text-neutral-text-primary">
-                          Instructions:{' '}
-                        </span>
-                        {test.instructions}
-                      </p>
-                    )}
-
-                    {test.resultNotes && (
-                      <div className="p-3 rounded-lg bg-white border border-neutral-border text-xs text-neutral-text-primary space-y-1">
-                        <span className="font-medium text-neutral-text-secondary block">
-                          Result notes
-                        </span>
-                        <p className="whitespace-pre-wrap leading-5">{test.resultNotes}</p>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          )}
-
-          {/* Notice if Doctor hasn't recorded clinical notes, medicines, or tests yet */}
-          {!appointment.notes &&
-            (!appointment.prescription?.medicines ||
-              appointment.prescription.medicines.length === 0) &&
-            (!appointment.medicalTests || appointment.medicalTests.length === 0) &&
-            appointment.status !== 'cancelled' && (
-              <div className="p-5 rounded-2xl bg-white border border-neutral-border text-xs text-neutral-text-secondary flex items-center gap-3">
-                <Clock className="w-4 h-4 text-[#748282] shrink-0" strokeWidth={1.5} />
-                <span>
-                  Consultation notes, prescribed medicines, and lab tests will appear here once
-                  recorded by the doctor.
-                </span>
-              </div>
-            )}
-
-          {/* Review Section if Completed */}
           {appointment.status === 'completed' && (
-            <div
-              id="review"
-              className="bg-white rounded-2xl border border-neutral-border p-6 space-y-4"
-            >
-              <div className="flex items-center justify-between flex-wrap gap-2 border-b border-neutral-border pb-3">
-                <h2 className="text-base font-semibold text-neutral-text-primary">
-                  {existingReview ? 'Your verified review' : 'Leave a review'}
-                </h2>
-                {existingReview && (
-                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
-                    Review published
-                  </span>
-                )}
-              </div>
-
-              {existingReview ? (
-                <div className="p-5 rounded-xl bg-neutral-bg border border-neutral-border space-y-3">
-                  <div className="flex items-center justify-between text-xs">
-                    <div className="flex items-center gap-1.5">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <Star
-                          key={s}
-                          className={`w-4 h-4 ${
-                            s <= (existingReview.rating || 5)
-                              ? 'fill-brand-accent text-brand-accent'
-                              : 'text-neutral-border'
-                          }`}
-                          strokeWidth={1.5}
-                        />
-                      ))}
-                      <span className="font-semibold text-neutral-text-primary ml-1 tabular-nums">
-                        {existingReview.rating}/5
-                      </span>
-                    </div>
-
-                    <span className="text-[#748282] text-xs tabular-nums">
-                      {existingReview.createdAt
-                        ? format(new Date(existingReview.createdAt), 'dd MMM yyyy')
-                        : 'Verified review'}
-                    </span>
-                  </div>
-
-                  <p className="text-sm text-neutral-text-primary leading-6 bg-white p-3.5 rounded-lg border border-neutral-border">
-                    {existingReview.comment}
-                  </p>
-
-                  <div className="flex items-center gap-1.5 text-xs text-neutral-text-secondary">
-                    <CheckCircle2
-                      className="w-3.5 h-3.5 text-emerald-600 shrink-0"
-                      strokeWidth={1.5}
-                    />
-                    <span>
-                      Verified feedback recorded. One review is allowed per completed visit.
-                    </span>
-                  </div>
-                </div>
-              ) : (
-                <form onSubmit={handleReviewSubmit} className="space-y-4 max-w-xl">
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-neutral-text-primary block">
-                      Rating
-                    </label>
-                    <div className="flex items-center gap-1.5">
-                      {[1, 2, 3, 4, 5].map((s) => (
-                        <button
-                          key={s}
-                          type="button"
-                          onClick={() => setRating(s)}
-                          aria-label={`Rate ${s} stars`}
-                          className="p-1 rounded-md hover:bg-neutral-bg transition-[background-color,transform] duration-150 active:scale-95 cursor-pointer"
-                        >
-                          <Star
-                            className={`w-6 h-6 ${
-                              s <= rating
-                                ? 'fill-brand-accent text-brand-accent'
-                                : 'text-neutral-border'
-                            }`}
-                            strokeWidth={1.5}
-                          />
-                        </button>
-                      ))}
-                      <span className="text-xs font-semibold text-neutral-text-primary ml-2 tabular-nums">
-                        {rating}/5
-                      </span>
-                    </div>
-                  </div>
-
-                  <div className="space-y-1.5">
-                    <label className="text-xs font-medium text-neutral-text-primary block">
-                      Your feedback
-                    </label>
-                    <textarea
-                      required
-                      rows={3}
-                      value={comment}
-                      onChange={(e) => setComment(e.target.value)}
-                      placeholder="Share your experience with the consultation, punctuality, and care"
-                      className="w-full p-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary bg-white"
-                    />
-                  </div>
-
-                  <button
-                    type="submit"
-                    disabled={submittingReview}
-                    className="h-10 px-5 rounded-lg bg-brand-accent hover:bg-brand-accent-hover text-neutral-text-primary font-semibold text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-50"
-                  >
-                    {submittingReview ? 'Submitting...' : 'Submit review'}
-                  </button>
-                </form>
-              )}
-            </div>
+            <AppointmentReviewSection
+              existingReview={existingReview}
+              rating={rating}
+              onRatingChange={setRating}
+              comment={comment}
+              onCommentChange={setComment}
+              reviewError={reviewError}
+              submittingReview={submittingReview}
+              onSubmit={handleReviewSubmit}
+            />
           )}
         </div>
 
@@ -1279,10 +775,20 @@ export function AppointmentDetailPage() {
               />
             </div>
 
+            {cancelError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.5} />
+                <span>{cancelError}</span>
+              </div>
+            )}
+
             <div className="pt-2 flex items-center justify-end gap-3 border-t border-neutral-border">
               <button
                 type="button"
-                onClick={() => setCancelModalOpen(false)}
+                onClick={() => {
+                  setCancelModalOpen(false);
+                  setCancelError(null);
+                }}
                 className="h-9 px-4 rounded-lg border border-neutral-border bg-white hover:bg-neutral-bg text-sm font-medium text-neutral-text-primary transition-colors duration-150 cursor-pointer"
               >
                 Keep appointment
