@@ -10,33 +10,61 @@ export const apiClient = axios.create({
   },
 });
 
+// Module-level cache for cross-origin setups (e.g. Vercel -> Render) where document.cookie cannot read API cookies
+let cachedCsrfToken = null;
+let csrfFetchPromise = null;
+
 // Helper to get cookie by name
 function getCookie(name) {
+  if (typeof document === 'undefined') return null;
   const value = `; ${document.cookie}`;
   const parts = value.split(`; ${name}=`);
   if (parts.length === 2) return parts.pop().split(';').shift();
   return null;
 }
 
+export async function getCsrfToken(forceRefresh = false) {
+  if (!forceRefresh) {
+    const cookieToken = getCookie('csrfToken');
+    if (cookieToken) {
+      cachedCsrfToken = cookieToken;
+      return cookieToken;
+    }
+    if (cachedCsrfToken) {
+      return cachedCsrfToken;
+    }
+  } else {
+    cachedCsrfToken = null;
+  }
+
+  if (!csrfFetchPromise) {
+    csrfFetchPromise = axios
+      .get(`${API_BASE_URL}/auth/csrf-token`, { withCredentials: true })
+      .then((res) => {
+        const token = res.data?.data?.csrfToken || null;
+        cachedCsrfToken = token;
+        return token;
+      })
+      .finally(() => {
+        csrfFetchPromise = null;
+      });
+  }
+
+  return csrfFetchPromise;
+}
+
 // Request interceptor: attach CSRF token header
 apiClient.interceptors.request.use(
   async (config) => {
-    // Read csrfToken from cookie
-    let csrfToken = getCookie('csrfToken');
-
-    // If not found in cookie and making a mutating request, fetch it
     const isMutating = ['post', 'put', 'patch', 'delete'].includes(config.method?.toLowerCase());
-    if (!csrfToken && isMutating) {
-      try {
-        const res = await axios.get(`${API_BASE_URL}/auth/csrf-token`, { withCredentials: true });
-        csrfToken = res.data?.data?.csrfToken;
-      } catch (e) {
-        // Fallback or ignore
+    if (isMutating) {
+      const csrfToken = await getCsrfToken();
+      if (csrfToken) {
+        config.headers['X-CSRF-Token'] = csrfToken;
       }
-    }
-
-    if (csrfToken) {
-      config.headers['X-CSRF-Token'] = csrfToken;
+      if (config.url?.includes('/auth/logout')) {
+        cachedCsrfToken = null;
+      }
     }
 
     return config;
@@ -64,6 +92,11 @@ apiClient.interceptors.response.use(
   async (error) => {
     const originalRequest = error.config;
 
+    // If a CSRF token rejection occurs, clear the cached token so the next retry fetches a fresh one
+    if (error.response?.status === 403) {
+      cachedCsrfToken = null;
+    }
+
     // Don't attempt refresh for auth endpoints themselves
     const isAuthEndpoint =
       originalRequest?.url?.includes('/auth/login') ||
@@ -71,7 +104,7 @@ apiClient.interceptors.response.use(
       originalRequest?.url?.includes('/auth/register') ||
       originalRequest?.url?.includes('/auth/logout');
 
-    if (error.response?.status === 401 && !originalRequest._retry && !isAuthEndpoint) {
+    if (error.response?.status === 401 && originalRequest && !originalRequest._retry && !isAuthEndpoint) {
       if (isRefreshing) {
         return new Promise((resolve, reject) => {
           failedQueue.push({ resolve, reject });
@@ -84,15 +117,7 @@ apiClient.interceptors.response.use(
       isRefreshing = true;
 
       try {
-        let csrfToken = getCookie('csrfToken');
-        if (!csrfToken) {
-          try {
-            const csrfRes = await axios.get(`${API_BASE_URL}/auth/csrf-token`, { withCredentials: true });
-            csrfToken = csrfRes.data?.data?.csrfToken;
-          } catch {
-            // Ignore
-          }
-        }
+        const csrfToken = await getCsrfToken(true);
 
         await axios.post(
           `${API_BASE_URL}/auth/refresh`,
@@ -105,9 +130,12 @@ apiClient.interceptors.response.use(
         processQueue(null);
         return apiClient(originalRequest);
       } catch (refreshError) {
+        cachedCsrfToken = null;
         processQueue(refreshError, null);
         // Clean up or trigger logout event
-        window.dispatchEvent(new CustomEvent('docyra:auth:unauthorized'));
+        if (typeof window !== 'undefined') {
+          window.dispatchEvent(new CustomEvent('docyra:auth:unauthorized'));
+        }
         return Promise.reject(refreshError);
       } finally {
         isRefreshing = false;

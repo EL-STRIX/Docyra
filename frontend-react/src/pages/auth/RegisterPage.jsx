@@ -4,6 +4,7 @@ import { Mail, Lock, User, Phone, CheckCircle2, AlertCircle, ArrowRight } from '
 
 import useAuth from '../../context/useAuth.js';
 import Logo from '../../components/common/Logo.jsx';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 
 export function RegisterPage() {
@@ -14,7 +15,7 @@ export function RegisterPage() {
     password: '',
     confirmPassword: '',
     phone: '',
-    acceptedTerms: true,
+    acceptedTerms: false,
   });
   const [loading, setLoading] = useState(false);
   const [success, setSuccess] = useState(false);
@@ -49,7 +50,7 @@ export function RegisterPage() {
         email: formData.email,
         password: formData.password,
         phone: formData.phone || undefined,
-        acceptedTerms: true,
+        acceptedTerms: false,
         termsVersion: '2.0',
       });
 
@@ -57,7 +58,7 @@ export function RegisterPage() {
         setSuccess(true);
       }
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'Registration failed. Please try again.');
+      setError(getApiErrorMessage(err, 'Registration failed. Please try again.'));
     } finally {
       setLoading(false);
     }
@@ -206,11 +207,21 @@ export function RegisterPage() {
                 />
                 <label htmlFor="acceptedTerms" className="text-xs text-neutral-text-secondary leading-relaxed">
                   I agree to the{' '}
-                  <Link to="/terms" target="_blank" className="text-brand-primary font-semibold hover:underline">
+                  <Link
+                    to="/terms"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-brand-primary font-semibold hover:underline"
+                  >
                     Terms of Service
                   </Link>{' '}
                   and{' '}
-                  <Link to="/privacy" target="_blank" className="text-brand-primary font-semibold hover:underline">
+                  <Link
+                    to="/privacy"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="text-brand-primary font-semibold hover:underline"
+                  >
                     Privacy Policy
                   </Link>.
                 </label>

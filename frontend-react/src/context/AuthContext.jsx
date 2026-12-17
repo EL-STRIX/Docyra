@@ -1,6 +1,7 @@
 import { createContext, useState, useEffect, useCallback } from 'react';
 
 import authApi from '../services/auth.api.js';
+import { getOperationsPortalUrl } from '../utils/portalConfig.js';
 
 const AuthContext = createContext(null);
 
@@ -57,7 +58,9 @@ export function AuthProvider({ children }) {
       if (res.data.requires2FA) {
         if (res.data.user && res.data.user.role !== 'patient') {
           await logout();
-          throw new Error('Access denied. Clinic Administrators, Doctors, and Platform Staff must log in through the Operations Portal (http://localhost:4200/login).');
+          throw new Error(
+            `Access denied. Clinic Administrators, Doctors, and Platform Staff must log in through the Operations Portal (${getOperationsPortalUrl()}).`
+          );
         }
         return {
           requires2FA: true,
@@ -67,7 +70,9 @@ export function AuthProvider({ children }) {
       }
       if (res.data.user?.role && res.data.user.role !== 'patient') {
         await logout();
-        throw new Error('Access denied. Clinic Administrators, Doctors, and Platform Staff must log in through the Operations Portal (http://localhost:4200/login).');
+        throw new Error(
+          `Access denied. Clinic Administrators, Doctors, and Platform Staff must log in through the Operations Portal (${getOperationsPortalUrl()}).`
+        );
       }
       setUser(res.data.user);
       return { requires2FA: false, user: res.data.user };
@@ -80,7 +85,9 @@ export function AuthProvider({ children }) {
     if (res.success && res.data.user) {
       if (res.data.user.role !== 'patient') {
         await logout();
-        throw new Error('Access denied. Clinic Administrators, Doctors, and Platform Staff must log in through the Operations Portal (http://localhost:4200/login).');
+        throw new Error(
+          `Access denied. Clinic Administrators, Doctors, and Platform Staff must log in through the Operations Portal (${getOperationsPortalUrl()}).`
+        );
       }
       setUser(res.data.user);
       return res.data.user;

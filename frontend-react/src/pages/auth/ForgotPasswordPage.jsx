@@ -4,6 +4,7 @@ import { Mail, CheckCircle2, AlertCircle, ArrowLeft } from 'lucide-react';
 
 import authApi from '../../services/auth.api.js';
 import Logo from '../../components/common/Logo.jsx';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function ForgotPasswordPage() {
   const [email, setEmail] = useState('');
@@ -20,7 +21,7 @@ export function ForgotPasswordPage() {
       await authApi.forgotPassword({ email });
       setSubmitted(true);
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'Failed to process password recovery.');
+      setError(getApiErrorMessage(err, 'Failed to process password recovery.'));
     } finally {
       setLoading(false);
     }

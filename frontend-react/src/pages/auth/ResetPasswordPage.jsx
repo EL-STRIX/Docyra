@@ -4,6 +4,7 @@ import { Lock, CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 
 import authApi from '../../services/auth.api.js';
 import Logo from '../../components/common/Logo.jsx';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -37,7 +38,7 @@ export function ResetPasswordPage() {
         setSuccess(true);
       }
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'Password reset link has expired or is invalid.');
+      setError(getApiErrorMessage(err, 'Password reset link has expired or is invalid.'));
     } finally {
       setLoading(false);
     }

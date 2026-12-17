@@ -4,6 +4,7 @@ import { CheckCircle2, AlertCircle, ArrowRight } from 'lucide-react';
 
 import authApi from '../../services/auth.api.js';
 import Logo from '../../components/common/Logo.jsx';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
@@ -29,7 +30,7 @@ export function VerifyEmailPage() {
           setMessage(res.data?.message || 'Email verified successfully!');
         }
       } catch (err) {
-        setError(err.response?.data?.error?.message || 'Verification link has expired or is invalid.');
+        setError(getApiErrorMessage(err, 'Verification link has expired or is invalid.'));
       } finally {
         setLoading(false);
       }

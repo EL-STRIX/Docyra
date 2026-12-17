@@ -12,6 +12,8 @@ import {
   ArrowLeft,
 } from 'lucide-react';
 import useAuth from '../../context/useAuth.js';
+import { getOperationsPortalUrl } from '../../utils/portalConfig.js';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function LoginPage() {
   const { user, login, login2FA } = useAuth();
@@ -38,11 +40,7 @@ export function LoginPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
 
-  const operationsPortalUrl =
-    import.meta.env.VITE_PORTAL_URL ||
-    (typeof window !== 'undefined' && window.location.hostname === 'localhost'
-      ? 'http://localhost:4200/login'
-      : 'https://docyra-portal.vercel.app/login');
+  const operationsPortalUrl = getOperationsPortalUrl();
 
   const handlePasswordLogin = async (e) => {
     e.preventDefault();
@@ -57,7 +55,7 @@ export function LoginPage() {
         navigate(from, { replace: true });
       }
     } catch (err) {
-      setError(err.response?.data?.error?.message || err.message || 'Invalid email or password');
+      setError(getApiErrorMessage(err, 'Invalid email or password'));
     } finally {
       setLoading(false);
     }
@@ -75,7 +73,7 @@ export function LoginPage() {
       });
       navigate(from, { replace: true });
     } catch (err) {
-      setError(err.response?.data?.error?.message || err.message || 'Invalid 2FA code');
+      setError(getApiErrorMessage(err, 'Invalid 2FA code'));
     } finally {
       setLoading(false);
     }
