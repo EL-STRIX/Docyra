@@ -9,6 +9,7 @@ export function AnimatedSelect({
   ariaLabel,
   className = '',
   buttonClassName = '',
+  variant = 'field',
   icon: Icon = null,
   disabled = false,
 }) {
@@ -40,6 +41,11 @@ export function AnimatedSelect({
   const displayLabel = selectedOption ? selectedOption.label : placeholder;
   const isPlaceholder = !selectedOption || value === '';
 
+  const variantClasses =
+    variant === 'pill'
+      ? 'py-3 px-4 rounded-full shadow-sm'
+      : 'h-11 px-3 rounded-lg';
+
   return (
     <div ref={containerRef} className={`relative w-full ${className}`}>
       <button
@@ -49,7 +55,7 @@ export function AnimatedSelect({
         aria-haspopup="listbox"
         aria-expanded={isOpen}
         aria-label={ariaLabel || placeholder}
-        className={`w-full h-11 px-3 rounded-lg border text-sm flex items-center justify-between gap-2 bg-white transition-[border-color,box-shadow] duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
+        className={`w-full border text-sm flex items-center justify-between gap-2 bg-white transition-[border-color,box-shadow] duration-150 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${variantClasses} ${
           isOpen
             ? 'border-brand-primary ring-2 ring-brand-primary/15'
             : 'border-neutral-border hover:border-brand-primary/70'
