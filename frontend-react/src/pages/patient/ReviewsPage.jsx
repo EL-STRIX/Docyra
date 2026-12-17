@@ -28,7 +28,6 @@ export function ReviewsPage() {
   return (
     <div className="space-y-8 pb-16">
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-neutral-border shadow-sm space-y-1">
-        <span className="badge-primary text-[10px]">Patient Feedback</span>
         <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-text-primary tracking-tight">
           My Doctor Reviews
         </h1>

@@ -126,7 +126,6 @@ export function DependentsPage() {
       {/* Header Banner */}
       <div className="bg-white rounded-3xl p-6 sm:p-8 border border-neutral-border shadow-sm flex flex-col sm:flex-row sm:items-center justify-between gap-6">
         <div className="space-y-1">
-          <span className="badge-primary text-[10px]">Family Health Records</span>
           <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-text-primary tracking-tight">
             Family Dependents
           </h1>
