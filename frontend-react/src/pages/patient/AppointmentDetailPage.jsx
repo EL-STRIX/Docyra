@@ -7,7 +7,7 @@ import {
   XCircle,
   AlertCircle,
   ArrowLeft,
-  Download,
+  ArrowRight,
   Star,
   AlertTriangle,
   RotateCcw,
@@ -19,6 +19,9 @@ import {
   Calendar,
   User,
   Building2,
+  MapPin,
+  Phone,
+  Check,
 } from 'lucide-react';
 import appointmentsApi from '../../services/appointments.api.js';
 import reviewsApi from '../../services/reviews.api.js';
@@ -84,7 +87,9 @@ export function AppointmentDetailPage() {
         if (addNotification) {
           const docUser = appointment?.doctorId?.userId || {};
           const docName = docUser.name || appointment?.doctorId?.name || 'your doctor';
-          const dateStr = appointment?.slotStart ? format(new Date(appointment.slotStart), 'dd MMM yyyy') : 'the scheduled date';
+          const dateStr = appointment?.slotStart
+            ? format(new Date(appointment.slotStart), 'dd MMM yyyy')
+            : 'the scheduled date';
           addNotification({
             type: 'appointment:cancelled',
             category: 'appointment',
@@ -114,7 +119,8 @@ export function AppointmentDetailPage() {
         comment,
       });
       if (res.success) {
-        const created = res.data?.review || res.data || { rating, comment, createdAt: new Date().toISOString() };
+        const created =
+          res.data?.review || res.data || { rating, comment, createdAt: new Date().toISOString() };
         setSubmittedReview(created);
         fetchAppointment();
         if (addNotification) {
@@ -131,7 +137,10 @@ export function AppointmentDetailPage() {
         }
       }
     } catch (err) {
-      const msg = err.response?.data?.error?.message || err.response?.data?.message || 'Failed to submit review';
+      const msg =
+        err.response?.data?.error?.message ||
+        err.response?.data?.message ||
+        'Failed to submit review';
       if (msg.toLowerCase().includes('already been submitted')) {
         fetchAppointment();
       }
@@ -143,41 +152,77 @@ export function AppointmentDetailPage() {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto px-4 py-20 text-center">
-        <div className="w-8 h-8 border-2 border-brand-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-        <p className="text-sm text-neutral-text-secondary">Loading appointment details...</p>
+      <div className="space-y-6 pb-16">
+        <div className="h-5 w-36 bg-white rounded border border-neutral-border" />
+        <div className="h-36 bg-white rounded-2xl border border-neutral-border" />
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-8 h-80 bg-white rounded-2xl border border-neutral-border" />
+          <div className="lg:col-span-4 h-72 bg-white rounded-2xl border border-neutral-border" />
+        </div>
       </div>
     );
   }
 
   if (error || !appointment) {
     return (
-      <div className="max-w-md mx-auto px-4 py-20 text-center space-y-4">
-        <AlertCircle className="w-12 h-12 text-rose-500 mx-auto" />
-        <h2 className="text-2xl font-bold text-neutral-text-primary">Appointment Not Found</h2>
-        <p className="text-sm text-neutral-text-secondary">{error}</p>
-        <Link to="/dashboard" className="btn-outline text-xs mt-2 inline-flex">
-          <ArrowLeft className="w-3.5 h-3.5 mr-1" />
-          Back to Dashboard
-        </Link>
+      <div className="max-w-md mx-auto px-4 py-16">
+        <div className="bg-white rounded-2xl border border-neutral-border p-8 text-center space-y-4">
+          <div className="w-10 h-10 rounded-lg bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
+            <AlertCircle className="w-5 h-5" strokeWidth={1.5} />
+          </div>
+          <div className="space-y-1">
+            <h1 className="text-lg font-semibold text-neutral-text-primary">
+              Appointment not found
+            </h1>
+            <p className="text-sm text-neutral-text-secondary">{error}</p>
+          </div>
+          <Link
+            to="/dashboard"
+            className="h-9 px-4 rounded-lg border border-neutral-border bg-white hover:border-brand-primary text-xs font-medium text-neutral-text-primary inline-flex items-center gap-1.5 transition-colors duration-150"
+          >
+            <ArrowLeft className="w-3.5 h-3.5" strokeWidth={1.5} />
+            <span>Back to appointments</span>
+          </Link>
+        </div>
       </div>
     );
   }
 
   const doctorProfile = appointment.doctorId || {};
-  const doctorUser = typeof doctorProfile.userId === 'object' && doctorProfile.userId !== null ? doctorProfile.userId : {};
+  const doctorUser =
+    typeof doctorProfile.userId === 'object' && doctorProfile.userId !== null
+      ? doctorProfile.userId
+      : {};
   const rawDoctorName = doctorProfile.name || doctorUser.name || 'Doctor';
-  const doctorName = rawDoctorName.startsWith('Dr.') ? rawDoctorName : `Dr. ${rawDoctorName}`;
+  const doctorName = /^dr\.?\s/i.test(rawDoctorName.trim())
+    ? rawDoctorName.trim()
+    : `Dr. ${rawDoctorName.trim()}`;
+  const doctorInitial = doctorName.replace(/^dr\.?\s+/i, '').charAt(0).toUpperCase() || 'D';
   const doctorSpecialization = doctorProfile.specializationId?.name || 'General Practice';
   const clinic = appointment.clinicId || {};
+  const clinicAddressStr = [
+    formatAddress(clinic.address, doctorProfile.clinicAddress || ''),
+    clinic.city,
+    clinic.state,
+  ]
+    .filter(Boolean)
+    .join(', ');
 
-  const isDependent = appointment.bookedForType === 'dependent' || appointment.bookedFor?.type === 'dependent';
+  const isDependent =
+    appointment.bookedForType === 'dependent' || appointment.bookedFor?.type === 'dependent';
   const dependent = appointment.bookedForId || (isDependent ? appointment.bookedFor : null);
-  const patientName = appointment.bookedFor?.name || dependent?.name || appointment.patientId?.name || 'Patient';
-  const patientPhone = appointment.bookedFor?.phone || dependent?.phone || appointment.patientId?.phone || '';
-  const patientEmail = appointment.bookedFor?.email || dependent?.email || appointment.patientId?.email || '';
-  const patientGender = appointment.bookedFor?.gender || dependent?.gender || appointment.patientId?.gender || '';
-  const patientDob = appointment.bookedFor?.dateOfBirth || dependent?.dateOfBirth || appointment.patientId?.dateOfBirth;
+  const patientName =
+    appointment.bookedFor?.name || dependent?.name || appointment.patientId?.name || 'Patient';
+  const patientPhone =
+    appointment.bookedFor?.phone || dependent?.phone || appointment.patientId?.phone || '';
+  const patientEmail =
+    appointment.bookedFor?.email || dependent?.email || appointment.patientId?.email || '';
+  const patientGender =
+    appointment.bookedFor?.gender || dependent?.gender || appointment.patientId?.gender || '';
+  const patientDob =
+    appointment.bookedFor?.dateOfBirth ||
+    dependent?.dateOfBirth ||
+    appointment.patientId?.dateOfBirth;
 
   const calculateAge = (dobString) => {
     if (!dobString) return '';
@@ -191,46 +236,66 @@ export function AppointmentDetailPage() {
     }
   };
   const patientAge = patientDob ? `${calculateAge(patientDob)} yrs` : '';
-  const consultationFee = appointment.consultationFee ?? doctorProfile.consultationFee ?? 500;
+  const consultationFee = Number(
+    appointment.consultationFee ?? doctorProfile.consultationFee ?? 500
+  );
   const existingReview = appointment.review || submittedReview;
-
   const hoursUntilAppointment = differenceInHours(new Date(appointment.slotStart), new Date());
+  const isElapsed =
+    ['pending', 'confirmed'].includes(appointment.status) &&
+    new Date(appointment.slotStart) < new Date();
+  const isMissed =
+    appointment.cancelledBy === 'system' ||
+    appointment.cancellationReason?.toLowerCase()?.includes('missed') ||
+    isElapsed;
+  const isCancelledOrMissed = appointment.status === 'cancelled' || isElapsed;
+
+  const slotDate = appointment.slotStart ? new Date(appointment.slotStart) : new Date();
 
   const formatTestStatus = (status) => {
     switch (status) {
-      case 'completed': return 'Completed';
+      case 'completed':
+        return 'Completed';
       case 'in_progress':
-      case 'process': return 'In Progress';
-      case 'not_started': return 'Not Started';
-      case 'ordered': return 'Ordered';
-      default: return (status || 'Not Started').replace(/_/g, ' ');
+      case 'process':
+        return 'In progress';
+      case 'not_started':
+        return 'Not started';
+      case 'ordered':
+        return 'Ordered';
+      default:
+        return (status || 'Not started').replace(/_/g, ' ');
     }
   };
 
   const getTestStatusBadgeClass = (status) => {
     switch (status) {
       case 'completed':
-        return 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
       case 'in_progress':
       case 'process':
-        return 'bg-blue-50 text-blue-700 border-blue-200';
+        return 'bg-sky-50 text-sky-700 border-sky-200/80';
       case 'not_started':
       case 'ordered':
       default:
-        return 'bg-amber-50 text-amber-700 border-amber-200';
+        return 'bg-amber-50 text-amber-800 border-amber-200/80';
     }
   };
 
   const getPaymentStatusDisplay = (status) => {
-    if (status === 'completed' || status === 'paid') return 'Paid Online';
+    if (status === 'completed' || status === 'paid') return 'Paid online';
     if (status === 'refunded') return 'Refunded';
-    return 'Pay at Clinic';
+    return 'Pay at clinic';
   };
 
   const getPaymentStatusBadgeClass = (status) => {
-    if (status === 'completed' || status === 'paid') return 'bg-emerald-50 text-emerald-700 border-emerald-200';
-    if (status === 'refunded') return 'bg-rose-50 text-rose-700 border-rose-200';
-    return 'bg-amber-50 text-amber-700 border-amber-200';
+    if (status === 'completed' || status === 'paid') {
+      return 'bg-emerald-50 text-emerald-700 border-emerald-200/80';
+    }
+    if (status === 'refunded') {
+      return 'bg-rose-50 text-rose-700 border-rose-200/80';
+    }
+    return 'bg-amber-50 text-amber-800 border-amber-200/80';
   };
 
   const printMedicines = () => {
@@ -241,7 +306,9 @@ export function AppointmentDetailPage() {
     const dateStr = format(new Date(appointment.slotStart), 'dd MMM yyyy');
     const medicines = appointment.prescription?.medicines || [];
 
-    const rowsHtml = medicines.map((m, idx) => `
+    const rowsHtml = medicines
+      .map(
+        (m, idx) => `
       <tr>
         <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: center; color: #6B7280;">${idx + 1}</td>
         <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; font-weight: 700; color: #111827;">${m.name}</td>
@@ -250,20 +317,26 @@ export function AppointmentDetailPage() {
         <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #374151;">${m.duration || '-'}</td>
         <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #4B5563;">${m.instructions || 'As advised'}</td>
       </tr>
-    `).join('');
+    `
+      )
+      .join('');
 
-    const adviceHtml = appointment.prescription?.generalAdvice ? `
+    const adviceHtml = appointment.prescription?.generalAdvice
+      ? `
       <div style="margin-top: 20px; padding: 12px 16px; background: #F8FAFC; border-left: 4px solid #0F5C54; border-radius: 4px;">
         <strong style="color: #0F5C54; font-size: 13px; text-transform: uppercase;">Doctor's General Advice:</strong>
         <p style="margin: 4px 0 0; color: #334155; font-size: 13px; line-height: 1.5;">${appointment.prescription.generalAdvice}</p>
       </div>
-    ` : '';
+    `
+      : '';
 
-    const followUpHtml = appointment.prescription?.followUpDate ? `
+    const followUpHtml = appointment.prescription?.followUpDate
+      ? `
       <div style="margin-top: 10px; font-size: 12px; color: #475569;">
         <strong>Follow-up Recommendation:</strong> ${appointment.prescription.followUpDate}
       </div>
-    ` : '';
+    `
+      : '';
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -361,14 +434,18 @@ export function AppointmentDetailPage() {
     const dateStr = format(new Date(appointment.slotStart), 'dd MMM yyyy');
     const tests = appointment.medicalTests || [];
 
-    const rowsHtml = tests.map((t, idx) => `
+    const rowsHtml = tests
+      .map(
+        (t, idx) => `
       <tr>
         <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: center; color: #6B7280;">${idx + 1}</td>
         <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; font-weight: 700; color: #111827;">${t.testName}</td>
         <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; color: #374151;">${t.instructions || 'Routine evaluation as requested'}</td>
         <td style="padding: 10px; border-bottom: 1px solid #E5E7EB; text-align: center; text-transform: uppercase; font-weight: 600; color: #0F5C54;">${formatTestStatus(t.status)}</td>
       </tr>
-    `).join('');
+    `
+      )
+      .join('');
 
     const htmlContent = `
       <!DOCTYPE html>
@@ -453,584 +530,771 @@ export function AppointmentDetailPage() {
     }
   };
 
+  const timelineSteps = isCancelledOrMissed
+    ? [
+        { label: 'Slot booked', done: true },
+        { label: isMissed ? 'Slot elapsed (Missed)' : 'Appointment cancelled', error: true },
+      ]
+    : [
+        { label: 'Slot booked', done: true },
+        {
+          label: 'Confirmed',
+          done: ['confirmed', 'completed'].includes(appointment.status),
+          active: appointment.status === 'pending',
+        },
+        {
+          label: 'Consultation complete',
+          done: appointment.status === 'completed',
+        },
+      ];
+
   return (
-    <div className="max-w-4xl mx-auto px-4 space-y-8 pb-16">
+    <div className="space-y-6 pb-16">
       <div className="flex items-center justify-between">
         <Link
           to="/dashboard"
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-neutral-text-secondary hover:text-brand-primary"
+          className="group inline-flex items-center gap-2 text-sm font-medium text-neutral-text-secondary hover:text-brand-primary transition-colors duration-150"
         >
-          <ArrowLeft className="w-3.5 h-3.5" />
-          <span>Back to Appointments</span>
+          <ArrowLeft
+            className="w-4 h-4 transition-transform duration-150 group-hover:-translate-x-0.5"
+            strokeWidth={1.5}
+          />
+          <span>Back to appointments</span>
         </Link>
       </div>
 
-      <div className="card-docyra p-8 space-y-8 bg-white">
-        {/* Header Strip */}
-        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 border-b border-neutral-border pb-6">
+      {/* Top Header & Lifecycle Timeline */}
+      <div className="hero-enter bg-white rounded-2xl border border-neutral-border p-6 sm:p-7 space-y-5">
+        <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-4">
           <div className="space-y-1">
-            <span className="text-[10px] uppercase font-bold tracking-wider text-neutral-text-secondary">
+            <span className="font-mono text-xs text-[#748282] tabular-nums block">
               Appointment #{appointment._id?.slice(-8)}
             </span>
-            <h1 className="text-2xl sm:text-3xl font-extrabold text-neutral-text-primary">
-              Appointment Summary &amp; Clinical Details
+            <h1 className="text-2xl sm:text-3xl font-medium text-neutral-text-primary tracking-[-0.02em]">
+              Appointment summary
             </h1>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2">
             {(appointment.isFollowUp || appointment.previousAppointmentId) && (
-              <span className="badge-primary text-xs py-1 px-3 flex items-center gap-1.5 bg-blue-50 text-blue-700 border border-blue-200">
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Follow-Up Visit</span>
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-brand-primary-light text-brand-primary">
+                <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
+                <span>Follow-up visit</span>
               </span>
             )}
-            {appointment.status === 'confirmed' && (
-              <span className="badge-success text-xs py-1 px-3">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+            {appointment.status === 'confirmed' && !isElapsed && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
                 <span>Confirmed</span>
               </span>
             )}
-            {appointment.status === 'pending' && (
-              <span className="badge-warning text-xs py-1 px-3">
-                <Clock className="w-3.5 h-3.5" />
-                <span>Pending Confirmation</span>
+            {appointment.status === 'pending' && !isElapsed && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200/80">
+                <span className="w-1.5 h-1.5 rounded-full bg-amber-500" />
+                <span>Pending confirmation</span>
               </span>
             )}
             {appointment.status === 'completed' && (
-              <span className="badge-info text-xs py-1 px-3">
-                <CheckCircle2 className="w-3.5 h-3.5" />
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-neutral-bg text-neutral-text-secondary border border-neutral-border">
+                <span className="w-1.5 h-1.5 rounded-full bg-neutral-text-secondary" />
                 <span>Completed</span>
               </span>
             )}
-            {appointment.status === 'cancelled' && (
-              <span className="badge-error text-xs py-1 px-3">
-                <XCircle className="w-3.5 h-3.5" />
-                <span>
-                  {appointment.cancelledBy === 'system' || appointment.cancellationReason?.toLowerCase()?.includes('missed')
-                    ? 'Missed / Auto-Cancelled'
-                    : 'Cancelled'}
-                </span>
+            {isCancelledOrMissed && (
+              <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-rose-50 text-rose-700 border border-rose-200/80">
+                <span className="w-1.5 h-1.5 rounded-full bg-rose-600" />
+                <span>{isMissed ? 'Missed' : 'Cancelled'}</span>
               </span>
             )}
 
-            {/* Quick Print Actions in Header */}
             {appointment.prescription?.medicines?.length > 0 && (
               <button
                 type="button"
                 onClick={printMedicines}
-                className="btn-outline text-xs py-1 px-2.5 flex items-center gap-1.5 font-bold text-neutral-text-primary hover:text-brand-primary cursor-pointer"
-                title="Print Prescribed Medicines"
+                className="h-8 px-3 rounded-lg border border-neutral-border bg-white hover:border-brand-primary text-xs font-medium text-neutral-text-primary hover:text-brand-primary inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                title="Print prescribed medicines"
               >
-                <Printer className="w-3.5 h-3.5 text-brand-primary" />
-                <span className="hidden sm:inline">Print Medicines</span>
+                <Printer className="w-3.5 h-3.5 text-brand-primary" strokeWidth={1.5} />
+                <span className="hidden sm:inline">Print prescription</span>
               </button>
             )}
             {appointment.medicalTests?.length > 0 && (
               <button
                 type="button"
                 onClick={printTests}
-                className="btn-outline text-xs py-1 px-2.5 flex items-center gap-1.5 font-bold text-neutral-text-primary hover:text-brand-primary cursor-pointer"
-                title="Print Advised Lab Tests"
+                className="h-8 px-3 rounded-lg border border-neutral-border bg-white hover:border-brand-primary text-xs font-medium text-neutral-text-primary hover:text-brand-primary inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                title="Print advised lab tests"
               >
-                <Printer className="w-3.5 h-3.5 text-brand-primary" />
-                <span className="hidden sm:inline">Print Tests</span>
+                <Printer className="w-3.5 h-3.5 text-brand-primary" strokeWidth={1.5} />
+                <span className="hidden sm:inline">Print lab tests</span>
               </button>
             )}
           </div>
         </div>
 
-        {/* Schedule Date & Time Banner (Matching Clinic Admin View) */}
-        <div className="p-4 sm:p-5 rounded-2xl bg-teal-50/70 border border-teal-200/80 flex items-center gap-4">
-          <div className="w-12 h-12 rounded-xl bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
-            <Calendar className="w-6 h-6" />
-          </div>
-          <div>
-            <div className="text-base sm:text-lg font-bold text-neutral-900">
-              {appointment.slotStart ? format(new Date(appointment.slotStart), 'EEEE, dd MMMM yyyy') : 'Scheduled Date'}
+        {/* Consultation Lifecycle Timeline */}
+        <div className="pt-4 border-t border-neutral-border flex flex-col sm:flex-row sm:items-center gap-3 sm:gap-4">
+          {timelineSteps.map((step, idx) => (
+            <div key={step.label} className="flex items-center gap-2.5 flex-1 last:flex-none">
+              <div
+                className={`w-6 h-6 rounded-full flex items-center justify-center shrink-0 border ${
+                  step.error
+                    ? 'bg-rose-50 border-rose-300 text-rose-600'
+                    : step.done
+                    ? 'bg-brand-primary border-brand-primary text-white'
+                    : step.active
+                    ? 'bg-brand-primary-light border-brand-primary text-brand-primary'
+                    : 'bg-neutral-bg border-neutral-border text-[#748282]'
+                }`}
+              >
+                {step.error ? (
+                  <XCircle className="w-3.5 h-3.5" strokeWidth={1.75} />
+                ) : step.done ? (
+                  <Check className="w-3.5 h-3.5" strokeWidth={2} />
+                ) : (
+                  <span className="w-1.5 h-1.5 rounded-full bg-current" />
+                )}
+              </div>
+              <span
+                className={`text-xs font-medium whitespace-nowrap ${
+                  step.error
+                    ? 'text-rose-700'
+                    : step.done || step.active
+                    ? 'text-neutral-text-primary'
+                    : 'text-[#748282]'
+                }`}
+              >
+                {step.label}
+              </span>
+              {idx < timelineSteps.length - 1 && (
+                <div
+                  className={`hidden sm:block flex-1 h-[2px] rounded-full ${
+                    step.done && !step.error ? 'bg-brand-primary/45' : 'bg-neutral-border'
+                  }`}
+                />
+              )}
             </div>
-            <div className="text-xs sm:text-sm font-semibold text-teal-800">
-              {appointment.slotStart ? format(new Date(appointment.slotStart), 'h:mm a') : ''}
-              {appointment.slotEnd ? ` - ${format(new Date(appointment.slotEnd), 'h:mm a')}` : ''}
+          ))}
+        </div>
+      </div>
+
+      {/* Main 2-Column Clinical Content + Sticky Visit Pass */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Left 8 Columns: Unified Visit Overview, Notes, Medicines, Tests & Review */}
+        <div className="lg:col-span-8 space-y-6">
+          {/* Unified Visit Overview Card (Schedule + Patient + Reason) */}
+          <div className="hero-enter hero-enter-delay-1 bg-white rounded-2xl border border-neutral-border p-6 space-y-6">
+            {/* Schedule Row */}
+            <div className="flex flex-col sm:flex-row sm:items-center gap-5">
+              <div className="w-16 sm:w-20 py-2.5 rounded-xl bg-brand-primary text-white text-center shrink-0">
+                <span className="text-[11px] font-medium text-teal-100 block">
+                  {format(slotDate, 'MMM yyyy')}
+                </span>
+                <span className="text-2xl font-semibold tabular-nums leading-tight block">
+                  {format(slotDate, 'dd')}
+                </span>
+                <span className="text-[11px] text-teal-100 block">{format(slotDate, 'EEE')}</span>
+              </div>
+
+              <div className="space-y-1.5 min-w-0">
+                <div className="flex flex-wrap items-center gap-2 text-base font-semibold text-neutral-text-primary tabular-nums">
+                  <Calendar className="w-4 h-4 text-brand-primary shrink-0" strokeWidth={1.5} />
+                  <span>
+                    {appointment.slotStart
+                      ? format(slotDate, 'EEEE, dd MMMM yyyy')
+                      : 'Scheduled Date'}
+                  </span>
+                </div>
+                <div className="flex items-center gap-2 text-sm font-medium text-brand-primary tabular-nums">
+                  <Clock className="w-4 h-4 shrink-0" strokeWidth={1.5} />
+                  <span>
+                    {appointment.slotStart ? format(slotDate, 'h:mm a') : ''}
+                    {appointment.slotEnd
+                      ? ` – ${format(new Date(appointment.slotEnd), 'h:mm a')}`
+                      : ''}
+                  </span>
+                </div>
+                {clinicAddressStr && (
+                  <div className="flex items-start gap-2 text-xs text-neutral-text-secondary">
+                    <MapPin className="w-4 h-4 text-[#748282] shrink-0 mt-0.5" strokeWidth={1.5} />
+                    <span>{clinicAddressStr}</span>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Patient Details & Reason for Visit Sub-Grid */}
+            <div className="pt-5 border-t border-neutral-border grid grid-cols-1 md:grid-cols-2 gap-6">
+              {/* Patient Details */}
+              <div className="space-y-3">
+                <div className="flex items-center gap-2 text-xs font-medium text-neutral-text-secondary">
+                  <User className="w-4 h-4 text-brand-primary" strokeWidth={1.5} />
+                  <span>Patient details</span>
+                </div>
+
+                <div className="space-y-2 text-xs">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-neutral-text-secondary">Attendee</span>
+                    <span className="font-semibold text-neutral-text-primary inline-flex items-center gap-2">
+                      <span>{patientName}</span>
+                      <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-neutral-bg border border-neutral-border text-neutral-text-secondary">
+                        {isDependent ? dependent?.relationship || 'Dependent' : 'Self'}
+                      </span>
+                    </span>
+                  </div>
+
+                  {patientEmail && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-text-secondary">Email</span>
+                      <span className="font-medium text-neutral-text-primary truncate">
+                        {patientEmail}
+                      </span>
+                    </div>
+                  )}
+
+                  {patientPhone && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-text-secondary">Phone</span>
+                      <span className="font-medium text-neutral-text-primary tabular-nums">
+                        {patientPhone}
+                      </span>
+                    </div>
+                  )}
+
+                  {(patientGender || patientAge) && (
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-neutral-text-secondary">Gender / Age</span>
+                      <span className="font-medium text-neutral-text-primary capitalize tabular-nums">
+                        {patientGender || '-'}
+                        {patientAge ? ` · ${patientAge}` : ''}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Reason for Visit & Context */}
+              <div className="space-y-3 md:border-l md:border-neutral-border md:pl-6">
+                <div className="flex items-center gap-2 text-xs font-medium text-neutral-text-secondary">
+                  <FileText className="w-4 h-4 text-brand-primary" strokeWidth={1.5} />
+                  <span>Reason for visit</span>
+                </div>
+
+                <p className="text-sm text-neutral-text-primary leading-6">
+                  {appointment.reasonForVisit || 'General medical consultation'}
+                </p>
+
+                {isCancelledOrMissed && appointment.cancellationReason && (
+                  <div className="p-3 rounded-xl bg-rose-50/70 border border-rose-200/80 text-xs text-rose-800 space-y-0.5">
+                    <span className="font-medium block">
+                      {isMissed ? 'Attendance note' : 'Cancellation reason'}
+                    </span>
+                    <span className="text-rose-700">{appointment.cancellationReason}</span>
+                  </div>
+                )}
+              </div>
             </div>
           </div>
+
+          {/* Doctor's Clinical Notes */}
+          {appointment.notes && (
+            <div className="bg-white rounded-2xl border border-neutral-border p-6 space-y-3">
+              <div className="flex items-center justify-between flex-wrap gap-2">
+                <div className="flex items-center gap-2">
+                  <FileText className="w-4 h-4 text-brand-primary" strokeWidth={1.5} />
+                  <h2 className="text-base font-semibold text-neutral-text-primary">
+                    Clinical notes
+                  </h2>
+                </div>
+                <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-neutral-bg text-neutral-text-secondary border border-neutral-border">
+                  Physician record · Read-only
+                </span>
+              </div>
+              <div className="p-4 rounded-xl bg-neutral-bg border border-neutral-border text-sm text-neutral-text-primary whitespace-pre-wrap leading-6">
+                {appointment.notes}
+              </div>
+            </div>
+          )}
+
+          {/* Prescribed Medicines */}
+          {appointment.prescription &&
+            (appointment.prescription.medicines?.length > 0 ||
+              appointment.prescription.generalAdvice) && (
+              <div className="bg-white rounded-2xl border border-neutral-border p-6 space-y-4">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                  <div className="flex items-center gap-2">
+                    <Pill className="w-4 h-4 text-brand-primary" strokeWidth={1.5} />
+                    <h2 className="text-base font-semibold text-neutral-text-primary">
+                      Prescribed medicines
+                    </h2>
+                  </div>
+
+                  <button
+                    type="button"
+                    onClick={printMedicines}
+                    className="h-8 px-3 rounded-lg border border-neutral-border bg-white hover:border-brand-primary text-xs font-medium text-neutral-text-primary hover:text-brand-primary inline-flex items-center gap-1.5 self-start sm:self-auto transition-colors duration-150 cursor-pointer"
+                  >
+                    <Printer className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>Print medicine list</span>
+                  </button>
+                </div>
+
+                {appointment.prescription.medicines?.length > 0 && (
+                  <div className="overflow-x-auto rounded-xl border border-neutral-border">
+                    <table className="w-full text-xs text-left">
+                      <thead className="bg-neutral-bg border-b border-neutral-border text-neutral-text-secondary">
+                        <tr>
+                          <th className="py-2.5 px-3 font-medium">Medicine</th>
+                          <th className="py-2.5 px-3 font-medium">Dosage</th>
+                          <th className="py-2.5 px-3 font-medium">Frequency</th>
+                          <th className="py-2.5 px-3 font-medium">Duration</th>
+                          <th className="py-2.5 px-3 font-medium">Instructions</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-neutral-border">
+                        {appointment.prescription.medicines.map((m, idx) => (
+                          <tr
+                            key={idx}
+                            className="hover:bg-neutral-bg/60 transition-colors duration-150"
+                          >
+                            <td className="py-3 px-3 font-semibold text-neutral-text-primary">
+                              {m.name}
+                            </td>
+                            <td className="py-3 px-3 text-neutral-text-secondary tabular-nums">
+                              {m.dosage || '-'}
+                            </td>
+                            <td className="py-3 px-3">
+                              <span className="text-[11px] font-medium px-2 py-0.5 rounded-md bg-neutral-bg text-neutral-text-primary border border-neutral-border tabular-nums">
+                                {m.frequency || '-'}
+                              </span>
+                            </td>
+                            <td className="py-3 px-3 text-neutral-text-secondary tabular-nums">
+                              {m.duration || '-'}
+                            </td>
+                            <td className="py-3 px-3 text-neutral-text-secondary">
+                              {m.instructions || 'As advised'}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                {appointment.prescription.generalAdvice && (
+                  <div className="p-4 rounded-xl bg-neutral-bg border border-neutral-border border-l-4 border-l-brand-primary text-xs space-y-1">
+                    <span className="font-medium text-brand-primary block">Clinical advice</span>
+                    <p className="text-neutral-text-secondary leading-5">
+                      {appointment.prescription.generalAdvice}
+                    </p>
+                  </div>
+                )}
+
+                {appointment.prescription.followUpDate && (
+                  <div className="text-xs text-neutral-text-secondary">
+                    <span className="font-medium text-neutral-text-primary">
+                      Recommended follow-up date:{' '}
+                    </span>
+                    <span className="tabular-nums">{appointment.prescription.followUpDate}</span>
+                  </div>
+                )}
+              </div>
+            )}
+
+          {/* Advised Diagnostic & Lab Tests */}
+          {appointment.medicalTests?.length > 0 && (
+            <div className="bg-white rounded-2xl border border-neutral-border p-6 space-y-4">
+              <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div className="flex items-center gap-2">
+                  <Activity className="w-4 h-4 text-brand-primary" strokeWidth={1.5} />
+                  <h2 className="text-base font-semibold text-neutral-text-primary">
+                    Advised diagnostic &amp; lab tests
+                  </h2>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={printTests}
+                  className="h-8 px-3 rounded-lg border border-neutral-border bg-white hover:border-brand-primary text-xs font-medium text-neutral-text-primary hover:text-brand-primary inline-flex items-center gap-1.5 self-start sm:self-auto transition-colors duration-150 cursor-pointer"
+                >
+                  <Printer className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Print lab tests</span>
+                </button>
+              </div>
+
+              <div className="space-y-3">
+                {appointment.medicalTests.map((test, idx) => (
+                  <div
+                    key={idx}
+                    className="p-4 rounded-xl border border-neutral-border bg-neutral-bg/60 space-y-3"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex flex-wrap items-center gap-2.5">
+                        <div className="w-7 h-7 rounded-lg bg-brand-primary-light text-brand-primary flex items-center justify-center shrink-0">
+                          <Activity className="w-4 h-4" strokeWidth={1.5} />
+                        </div>
+                        <span className="font-semibold text-sm text-neutral-text-primary">
+                          {test.testName}
+                        </span>
+                        <span
+                          className={`text-[11px] font-medium px-2 py-0.5 rounded-md border ${getTestStatusBadgeClass(
+                            test.status
+                          )}`}
+                        >
+                          {formatTestStatus(test.status)}
+                        </span>
+                      </div>
+
+                      {test.resultFileUrl ? (
+                        <a
+                          href={test.resultFileUrl}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 h-8 px-3 rounded-lg bg-brand-primary-light text-brand-primary hover:bg-teal-100 border border-brand-primary/20 text-xs font-medium transition-colors duration-150 self-start sm:self-auto"
+                        >
+                          <FileText className="w-3.5 h-3.5" strokeWidth={1.5} />
+                          <span>View lab report</span>
+                          <ExternalLink className="w-3 h-3" strokeWidth={1.5} />
+                        </a>
+                      ) : (
+                        <span className="text-xs text-amber-800 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-lg font-medium self-start sm:self-auto">
+                          Report pending clinic upload
+                        </span>
+                      )}
+                    </div>
+
+                    {test.instructions && (
+                      <p className="text-xs text-neutral-text-secondary">
+                        <span className="font-medium text-neutral-text-primary">
+                          Instructions:{' '}
+                        </span>
+                        {test.instructions}
+                      </p>
+                    )}
+
+                    {test.resultNotes && (
+                      <div className="p-3 rounded-lg bg-white border border-neutral-border text-xs text-neutral-text-primary space-y-1">
+                        <span className="font-medium text-neutral-text-secondary block">
+                          Result notes
+                        </span>
+                        <p className="whitespace-pre-wrap leading-5">{test.resultNotes}</p>
+                      </div>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {/* Notice if Doctor hasn't recorded clinical notes, medicines, or tests yet */}
+          {!appointment.notes &&
+            (!appointment.prescription?.medicines ||
+              appointment.prescription.medicines.length === 0) &&
+            (!appointment.medicalTests || appointment.medicalTests.length === 0) &&
+            appointment.status !== 'cancelled' && (
+              <div className="p-5 rounded-2xl bg-white border border-neutral-border text-xs text-neutral-text-secondary flex items-center gap-3">
+                <Clock className="w-4 h-4 text-[#748282] shrink-0" strokeWidth={1.5} />
+                <span>
+                  Consultation notes, prescribed medicines, and lab tests will appear here once
+                  recorded by the doctor.
+                </span>
+              </div>
+            )}
+
+          {/* Review Section if Completed */}
+          {appointment.status === 'completed' && (
+            <div
+              id="review"
+              className="bg-white rounded-2xl border border-neutral-border p-6 space-y-4"
+            >
+              <div className="flex items-center justify-between flex-wrap gap-2 border-b border-neutral-border pb-3">
+                <h2 className="text-base font-semibold text-neutral-text-primary">
+                  {existingReview ? 'Your verified review' : 'Leave a review'}
+                </h2>
+                {existingReview && (
+                  <span className="text-xs font-medium px-2.5 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                    Review published
+                  </span>
+                )}
+              </div>
+
+              {existingReview ? (
+                <div className="p-5 rounded-xl bg-neutral-bg border border-neutral-border space-y-3">
+                  <div className="flex items-center justify-between text-xs">
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <Star
+                          key={s}
+                          className={`w-4 h-4 ${
+                            s <= (existingReview.rating || 5)
+                              ? 'fill-brand-accent text-brand-accent'
+                              : 'text-neutral-border'
+                          }`}
+                          strokeWidth={1.5}
+                        />
+                      ))}
+                      <span className="font-semibold text-neutral-text-primary ml-1 tabular-nums">
+                        {existingReview.rating}/5
+                      </span>
+                    </div>
+
+                    <span className="text-[#748282] text-xs tabular-nums">
+                      {existingReview.createdAt
+                        ? format(new Date(existingReview.createdAt), 'dd MMM yyyy')
+                        : 'Verified review'}
+                    </span>
+                  </div>
+
+                  <p className="text-sm text-neutral-text-primary leading-6 bg-white p-3.5 rounded-lg border border-neutral-border">
+                    {existingReview.comment}
+                  </p>
+
+                  <div className="flex items-center gap-1.5 text-xs text-neutral-text-secondary">
+                    <CheckCircle2
+                      className="w-3.5 h-3.5 text-emerald-600 shrink-0"
+                      strokeWidth={1.5}
+                    />
+                    <span>
+                      Verified feedback recorded. One review is allowed per completed visit.
+                    </span>
+                  </div>
+                </div>
+              ) : (
+                <form onSubmit={handleReviewSubmit} className="space-y-4 max-w-xl">
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-neutral-text-primary block">
+                      Rating
+                    </label>
+                    <div className="flex items-center gap-1.5">
+                      {[1, 2, 3, 4, 5].map((s) => (
+                        <button
+                          key={s}
+                          type="button"
+                          onClick={() => setRating(s)}
+                          aria-label={`Rate ${s} stars`}
+                          className="p-1 rounded-md hover:bg-neutral-bg transition-[background-color,transform] duration-150 active:scale-95 cursor-pointer"
+                        >
+                          <Star
+                            className={`w-6 h-6 ${
+                              s <= rating
+                                ? 'fill-brand-accent text-brand-accent'
+                                : 'text-neutral-border'
+                            }`}
+                            strokeWidth={1.5}
+                          />
+                        </button>
+                      ))}
+                      <span className="text-xs font-semibold text-neutral-text-primary ml-2 tabular-nums">
+                        {rating}/5
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="space-y-1.5">
+                    <label className="text-xs font-medium text-neutral-text-primary block">
+                      Your feedback
+                    </label>
+                    <textarea
+                      required
+                      rows={3}
+                      value={comment}
+                      onChange={(e) => setComment(e.target.value)}
+                      placeholder="Share your experience with the consultation, punctuality, and care"
+                      className="w-full p-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary bg-white"
+                    />
+                  </div>
+
+                  <button
+                    type="submit"
+                    disabled={submittingReview}
+                    className="h-10 px-5 rounded-lg bg-brand-accent hover:bg-brand-accent-hover text-neutral-text-primary font-semibold text-sm transition-[background-color,transform] duration-150 active:scale-[0.98] cursor-pointer disabled:opacity-50"
+                  >
+                    {submittingReview ? 'Submitting...' : 'Submit review'}
+                  </button>
+                </form>
+              )}
+            </div>
+          )}
         </div>
 
-        {/* 2-Column Summary: Patient Information & Physician / Consultation Fee */}
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          {/* Patient Information */}
-          <div className="p-5 rounded-2xl bg-neutral-bg border border-neutral-border space-y-3">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-              <User className="w-3.5 h-3.5 text-brand-primary" />
-              <span>Patient Information</span>
+        {/* Right 4 Columns: Sticky Visit Pass & Patient Metadata */}
+        <aside className="lg:col-span-4 lg:sticky lg:top-24 space-y-6">
+          {/* Physician, Fee & Actions Card */}
+          <div className="hero-enter hero-enter-delay-2 bg-white rounded-2xl border border-neutral-border p-6 shadow-[0_8px_24px_rgba(26,46,46,0.05)] space-y-5">
+            <div className="flex items-start gap-3.5 border-b border-neutral-border pb-4">
+              <div className="w-11 h-11 rounded-xl bg-brand-primary text-white flex items-center justify-center font-medium text-base shrink-0">
+                {doctorInitial}
+              </div>
+              <div className="min-w-0 space-y-0.5">
+                <h2 className="text-sm font-semibold text-neutral-text-primary truncate">
+                  {doctorName}
+                </h2>
+                <p className="text-xs font-medium text-brand-primary">{doctorSpecialization}</p>
+                {doctorProfile._id && (
+                  <Link
+                    to={`/doctors/${doctorProfile._id}`}
+                    className="group inline-flex items-center gap-1 text-xs font-medium text-neutral-text-secondary hover:text-brand-primary pt-1 transition-colors duration-150"
+                  >
+                    <span>Doctor profile</span>
+                    <ArrowRight
+                      className="w-3 h-3 transition-transform duration-150 group-hover:translate-x-0.5"
+                      strokeWidth={1.5}
+                    />
+                  </Link>
+                )}
+              </div>
             </div>
 
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-text-secondary">Patient Name</span>
-                <span className="font-bold text-neutral-text-primary flex items-center gap-1.5">
-                  {patientName}
-                  <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 border border-teal-200">
-                    {isDependent ? (dependent?.relationship || 'Dependent') : 'Self Booking'}
-                  </span>
+            <div className="space-y-2.5 text-xs">
+              <div className="flex items-start justify-between gap-2">
+                <span className="text-neutral-text-secondary flex items-center gap-1.5 shrink-0">
+                  <Building2 className="w-3.5 h-3.5 text-[#748282]" strokeWidth={1.5} />
+                  <span>Clinic</span>
                 </span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-text-secondary">Booking Type</span>
-                <span className="font-semibold text-neutral-text-primary">
-                  {isDependent ? 'Family Dependent' : 'Self Booking'}
-                </span>
-              </div>
-
-              {patientEmail && (
-                <div className="flex items-center justify-between">
-                  <span className="text-neutral-text-secondary">Email Address</span>
-                  <span className="font-medium text-neutral-text-primary">{patientEmail}</span>
-                </div>
-              )}
-
-              {patientPhone && (
-                <div className="flex items-center justify-between">
-                  <span className="text-neutral-text-secondary">Phone Number</span>
-                  <span className="font-medium text-neutral-text-primary">{patientPhone}</span>
-                </div>
-              )}
-
-              {(patientGender || patientAge) && (
-                <div className="flex items-center justify-between">
-                  <span className="text-neutral-text-secondary">Gender / Age</span>
-                  <span className="font-medium text-neutral-text-primary capitalize">
-                    {patientGender || '-'}{patientAge ? ` • ${patientAge}` : ''}
-                  </span>
-                </div>
-              )}
-            </div>
-          </div>
-
-          {/* Physician & Consultation Fee */}
-          <div className="p-5 rounded-2xl bg-neutral-bg border border-neutral-border space-y-3">
-            <div className="flex items-center gap-2 text-[11px] font-bold uppercase tracking-wider text-neutral-500">
-              <Building2 className="w-3.5 h-3.5 text-brand-primary" />
-              <span>Physician &amp; Consultation Fee</span>
-            </div>
-
-            <div className="space-y-2 text-xs">
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-text-secondary">Attending Physician</span>
-                <span className="font-bold text-teal-800">{doctorName}</span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-text-secondary">Department / Specialty</span>
-                <span className="font-semibold text-neutral-text-primary">{doctorSpecialization}</span>
-              </div>
-
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-text-secondary">Clinic Location</span>
-                <span className="font-medium text-neutral-text-primary text-right truncate max-w-[200px]" title={clinic.name || doctorProfile.clinicAddress || 'Docyra Clinic'}>
+                <span className="font-medium text-neutral-text-primary text-right">
                   {clinic.name || doctorProfile.clinicAddress || 'Docyra Clinic'}
                 </span>
               </div>
 
-              <div className="flex items-center justify-between pt-1 border-t border-neutral-border/60">
-                <span className="text-neutral-text-secondary">Consultation Fee</span>
-                <span className="font-bold text-sm text-neutral-text-primary">₹{consultationFee}</span>
+              {clinic.contactPhone && (
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-neutral-text-secondary flex items-center gap-1.5">
+                    <Phone className="w-3.5 h-3.5 text-[#748282]" strokeWidth={1.5} />
+                    <span>Desk</span>
+                  </span>
+                  <span className="font-medium text-neutral-text-primary tabular-nums">
+                    {clinic.contactPhone}
+                  </span>
+                </div>
+              )}
+
+              <div className="flex items-center justify-between gap-2 pt-2 border-t border-neutral-border">
+                <span className="text-neutral-text-secondary">Consultation fee</span>
+                <span className="font-semibold text-base text-neutral-text-primary tabular-nums">
+                  ₹{consultationFee.toLocaleString('en-IN')}
+                </span>
               </div>
 
-              <div className="flex items-center justify-between">
-                <span className="text-neutral-text-secondary">Payment Status</span>
-                <span className={`text-[11px] font-bold px-2.5 py-0.5 rounded-full border ${getPaymentStatusBadgeClass(appointment.paymentStatus)}`}>
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-neutral-text-secondary">Payment</span>
+                <span
+                  className={`text-[11px] font-medium px-2.5 py-0.5 rounded-md border ${getPaymentStatusBadgeClass(
+                    appointment.paymentStatus
+                  )}`}
+                >
                   {getPaymentStatusDisplay(appointment.paymentStatus)}
                 </span>
               </div>
             </div>
-          </div>
-        </div>
 
-        {/* Reason for Visit */}
-        {appointment.reasonForVisit && (
-          <div className="p-4 rounded-xl bg-white border border-neutral-border space-y-1 text-xs">
-            <span className="text-[10px] font-bold uppercase tracking-wider text-neutral-text-secondary flex items-center gap-1.5">
-              <FileText className="w-3.5 h-3.5 text-brand-primary" />
-              <span>Reason for Visit</span>
-            </span>
-            <p className="font-medium text-neutral-text-primary italic">
-              &ldquo;{appointment.reasonForVisit}&rdquo;
-            </p>
-          </div>
-        )}
-
-        {/* Doctor's Clinical Notes (Recorded by Doctor) */}
-        {appointment.notes && (
-          <div className="p-6 rounded-2xl bg-white border border-neutral-border space-y-3">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <div className="flex items-center gap-2">
-                <FileText className="w-4 h-4 text-brand-primary" />
-                <h3 className="text-sm font-bold uppercase tracking-wider text-neutral-text-primary">
-                  Doctor&apos;s Clinical Notes
-                </h3>
-              </div>
-              <span className="text-[10px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-neutral-100 text-neutral-600 border border-neutral-200">
-                Doctor&apos;s Record &bull; Read-Only
-              </span>
-            </div>
-            <div className="p-4 rounded-xl bg-neutral-bg border border-neutral-border text-xs text-neutral-800 whitespace-pre-wrap leading-relaxed">
-              {appointment.notes}
-            </div>
-          </div>
-        )}
-
-        {/* Prescribed Medicines (if recorded) */}
-        {appointment.prescription && (appointment.prescription.medicines?.length > 0 || appointment.prescription.generalAdvice) && (
-          <div className="p-6 rounded-2xl bg-white border border-neutral-border space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Pill className="w-4 h-4 text-brand-primary" />
-                <h3 className="text-sm font-bold uppercase tracking-wider text-neutral-text-primary">
-                  Prescribed Medicines
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={printMedicines}
-                className="btn-outline text-xs py-1.5 px-3 flex items-center gap-1.5 font-bold text-neutral-text-primary hover:text-brand-primary self-start sm:self-auto cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Medicine List</span>
-              </button>
-            </div>
-
-            {appointment.prescription.medicines?.length > 0 && (
-              <div className="overflow-x-auto rounded-xl border border-neutral-border">
-                <table className="w-full text-xs text-left">
-                  <thead className="bg-neutral-bg border-b border-neutral-border text-neutral-text-secondary">
-                    <tr>
-                      <th className="py-2.5 px-3 font-bold uppercase text-[10px]">Medicine Name</th>
-                      <th className="py-2.5 px-3 font-bold uppercase text-[10px]">Dosage</th>
-                      <th className="py-2.5 px-3 font-bold uppercase text-[10px]">Frequency</th>
-                      <th className="py-2.5 px-3 font-bold uppercase text-[10px]">Duration</th>
-                      <th className="py-2.5 px-3 font-bold uppercase text-[10px]">Instructions</th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-neutral-border">
-                    {appointment.prescription.medicines.map((m, idx) => (
-                      <tr key={idx} className="hover:bg-neutral-bg/50">
-                        <td className="py-2.5 px-3 font-bold text-neutral-text-primary">{m.name}</td>
-                        <td className="py-2.5 px-3 text-neutral-text-secondary">{m.dosage || '-'}</td>
-                        <td className="py-2.5 px-3">
-                          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-md bg-neutral-100 text-neutral-700 border border-neutral-200">
-                            {m.frequency || '-'}
-                          </span>
-                        </td>
-                        <td className="py-2.5 px-3 text-neutral-text-secondary">{m.duration || '-'}</td>
-                        <td className="py-2.5 px-3 text-neutral-600 italic">{m.instructions || 'As advised'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
-            )}
-
-            {appointment.prescription.generalAdvice && (
-              <div className="p-3.5 rounded-xl bg-neutral-bg border-l-4 border-l-brand-primary border border-neutral-border text-xs space-y-1">
-                <span className="font-bold text-brand-primary uppercase text-[10px] tracking-wider block">Clinical Advice:</span>
-                <p className="text-neutral-text-secondary leading-relaxed">{appointment.prescription.generalAdvice}</p>
-              </div>
-            )}
-
-            {appointment.prescription.followUpDate && (
-              <div className="text-xs text-neutral-text-secondary font-medium">
-                <strong className="text-neutral-text-primary">Recommended Follow-up Date: </strong>
-                <span>{appointment.prescription.followUpDate}</span>
-              </div>
-            )}
-          </div>
-        )}
-
-        {/* Advised Diagnostic & Lab Tests (if ordered) */}
-        {appointment.medicalTests?.length > 0 && (
-          <div className="p-6 rounded-2xl bg-white border border-neutral-border space-y-4">
-            <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
-                <Activity className="w-4 h-4 text-brand-primary" />
-                <h3 className="text-sm font-bold uppercase tracking-wider text-neutral-text-primary">
-                  Advised Diagnostic &amp; Lab Tests
-                </h3>
-              </div>
-
-              <button
-                type="button"
-                onClick={printTests}
-                className="btn-outline text-xs py-1.5 px-3 flex items-center gap-1.5 font-bold text-neutral-text-primary hover:text-brand-primary self-start sm:self-auto cursor-pointer"
-              >
-                <Printer className="w-3.5 h-3.5" />
-                <span>Print Lab Tests</span>
-              </button>
-            </div>
-
-            <div className="space-y-3">
-              {appointment.medicalTests.map((test, idx) => (
-                <div key={idx} className="p-4 sm:p-5 rounded-2xl border border-neutral-border bg-neutral-bg/40 space-y-3">
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-teal-100 text-teal-800 flex items-center justify-center shrink-0">
-                        <Activity className="w-4 h-4" />
-                      </div>
-                      <span className="font-bold text-sm text-neutral-text-primary">{test.testName}</span>
-                      <span className={`text-[10px] font-bold px-2.5 py-0.5 rounded-full uppercase border ${getTestStatusBadgeClass(test.status)}`}>
-                        {formatTestStatus(test.status)}
-                      </span>
-                    </div>
-
-                    {test.resultFileUrl ? (
-                      <a
-                        href={test.resultFileUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-teal-50 text-teal-800 hover:bg-teal-100 border border-teal-200 text-xs font-bold transition-colors self-start sm:self-auto"
-                      >
-                        <FileText className="w-3.5 h-3.5 text-teal-700" />
-                        <span>View Lab Report</span>
-                        <ExternalLink className="w-3 h-3 text-teal-700" />
-                      </a>
-                    ) : (
-                      <span className="text-[11px] text-amber-700 bg-amber-50 border border-amber-200 px-2.5 py-1 rounded-xl font-medium self-start sm:self-auto">
-                        Result report pending upload by clinic diagnostics
-                      </span>
-                    )}
-                  </div>
-
-                  {test.instructions && (
-                    <p className="text-xs text-neutral-text-secondary">
-                      <strong className="text-neutral-text-primary">Doctor&apos;s Instructions: </strong>
-                      {test.instructions}
-                    </p>
-                  )}
-
-                  {test.resultNotes && (
-                    <div className="p-3 rounded-xl bg-white border border-neutral-border text-xs text-neutral-text-primary space-y-1">
-                      <span className="font-bold text-neutral-text-secondary block text-[10px] uppercase tracking-wider">
-                        Test Findings / Result Notes:
-                      </span>
-                      <p className="whitespace-pre-wrap">{test.resultNotes}</p>
-                    </div>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Notice if Doctor hasn't recorded clinical notes, medicines, or tests yet */}
-        {!appointment.notes &&
-          (!appointment.prescription?.medicines || appointment.prescription.medicines.length === 0) &&
-          (!appointment.medicalTests || appointment.medicalTests.length === 0) &&
-          appointment.status !== 'cancelled' && (
-            <div className="p-4 rounded-2xl bg-neutral-bg border border-neutral-border text-xs text-neutral-text-secondary flex items-center gap-3">
-              <Clock className="w-4 h-4 text-neutral-400 shrink-0" />
-              <span>Consultation notes, prescribed medicines, and lab tests will appear here once recorded by the doctor.</span>
-            </div>
-        )}
-
-        {/* Action Controls */}
-        <div className="pt-4 border-t border-neutral-border flex flex-wrap items-center justify-between gap-4">
-          <a
-            href={appointmentsApi.getIcsCalendarUrl(appointment._id)}
-            download
-            className="btn-outline text-xs py-2 px-4"
-          >
-            <Download className="w-3.5 h-3.5" />
-            <span>Download .ics Calendar</span>
-          </a>
-
-          <div className="flex flex-wrap items-center gap-3">
-            {appointment.status === 'completed' && (
-              <Link
-                to={`/book?doctorId=${doctorProfile._id}&previousAppointmentId=${appointment._id}&followUp=true`}
-                className="btn-accent text-xs py-2 px-4 flex items-center gap-1.5 font-bold"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Book Follow-up Visit</span>
-              </Link>
-            )}
-            {appointment.status === 'cancelled' && (
-              <Link
-                to={`/book?doctorId=${doctorProfile._id}&previousAppointmentId=${appointment._id}&rebook=true`}
-                className="btn-accent text-xs py-2 px-4 flex items-center gap-1.5 font-bold"
-              >
-                <RotateCcw className="w-3.5 h-3.5" />
-                <span>Book Again</span>
-              </Link>
-            )}
-            {['pending', 'confirmed'].includes(appointment.status) && (
-              <>
+            {/* Primary Actions Stack */}
+            <div className="pt-4 border-t border-neutral-border space-y-2.5">
+              {appointment.status === 'completed' && (
                 <Link
-                  to={`/book?rescheduleId=${appointment._id}&doctorId=${doctorProfile._id}`}
-                  className="btn-outline text-xs py-2 px-4 flex items-center gap-1.5 font-bold"
+                  to={`/book?doctorId=${doctorProfile._id}&previousAppointmentId=${appointment._id}&followUp=true`}
+                  className="w-full h-10 px-4 rounded-lg bg-brand-accent hover:bg-brand-accent-hover text-neutral-text-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
                 >
-                  <Clock className="w-3.5 h-3.5 text-brand-primary" />
-                  <span>Reschedule</span>
+                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Book follow-up visit</span>
                 </Link>
+              )}
 
-                <button
-                  type="button"
-                  onClick={() => setCancelModalOpen(true)}
-                  className="btn-outline text-rose-600 border-rose-200 hover:bg-rose-50 text-xs py-2 px-4 flex items-center gap-1.5 font-bold cursor-pointer"
+              {isCancelledOrMissed && (
+                <Link
+                  to={`/book?doctorId=${doctorProfile._id}&previousAppointmentId=${appointment._id}&rebook=true`}
+                  className="w-full h-10 px-4 rounded-lg bg-brand-accent hover:bg-brand-accent-hover text-neutral-text-primary text-xs font-semibold inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
                 >
-                  <XCircle className="w-3.5 h-3.5 text-rose-600" />
-                  <span>Cancel Appointment</span>
-                </button>
-              </>
-            )}
-          </div>
-        </div>
+                  <RotateCcw className="w-3.5 h-3.5" strokeWidth={1.5} />
+                  <span>Book again</span>
+                </Link>
+              )}
 
-        {/* Review Section if Completed */}
-        {appointment.status === 'completed' && (
-          <div id="review" className="pt-6 border-t border-neutral-border space-y-4">
-            <div className="flex items-center justify-between flex-wrap gap-2">
-              <h3 className="text-lg font-bold text-neutral-text-primary">
-                {existingReview ? 'Your Verified Review' : 'Leave a Patient Review'}
-              </h3>
-              {existingReview && (
-                <span className="text-[11px] font-bold px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200">
-                  Review Submitted &bull; 1 Review Allowed
-                </span>
+              {['pending', 'confirmed'].includes(appointment.status) && !isElapsed && (
+                <>
+                  <Link
+                    to={`/book?rescheduleId=${appointment._id}&doctorId=${doctorProfile._id}`}
+                    className="w-full h-10 px-4 rounded-lg bg-brand-primary hover:bg-brand-primary-hover text-white text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors duration-150"
+                  >
+                    <Clock className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>Reschedule visit</span>
+                  </Link>
+
+                  <button
+                    type="button"
+                    onClick={() => setCancelModalOpen(true)}
+                    className="w-full h-9 px-4 rounded-lg border border-rose-200 bg-white hover:bg-rose-50 text-rose-700 text-xs font-medium inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                  >
+                    <XCircle className="w-3.5 h-3.5" strokeWidth={1.5} />
+                    <span>Cancel appointment</span>
+                  </button>
+                </>
               )}
             </div>
-
-            {existingReview ? (
-              <div className="p-5 rounded-2xl bg-neutral-bg/60 border border-neutral-border space-y-3 max-w-xl">
-                <div className="flex items-center justify-between text-xs">
-                  <div className="flex items-center gap-1.5">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <Star
-                        key={s}
-                        className={`w-4 h-4 ${
-                          s <= (existingReview.rating || 5)
-                            ? 'fill-amber-400 text-amber-400'
-                            : 'text-neutral-300'
-                        }`}
-                      />
-                    ))}
-                    <span className="font-bold text-neutral-text-primary ml-1">
-                      {existingReview.rating}/5 Stars
-                    </span>
-                  </div>
-
-                  <span className="text-neutral-text-secondary text-[11px]">
-                    {existingReview.createdAt
-                      ? format(new Date(existingReview.createdAt), 'dd MMM yyyy')
-                      : 'Verified Review'}
-                  </span>
-                </div>
-
-                <p className="text-xs text-neutral-text-primary leading-relaxed bg-white p-3.5 rounded-xl border border-neutral-border/70 italic">
-                  &ldquo;{existingReview.comment}&rdquo;
-                </p>
-
-                <div className="flex items-center gap-1.5 text-[11px] text-neutral-text-secondary">
-                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
-                  <span>Your verified feedback has been recorded. Reviews can only be submitted once per appointment.</span>
-                </div>
-              </div>
-            ) : (
-              <form onSubmit={handleReviewSubmit} className="space-y-4 max-w-xl">
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-text-primary">Rating</label>
-                  <div className="flex items-center gap-2">
-                    {[1, 2, 3, 4, 5].map((s) => (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => setRating(s)}
-                        className="p-1 cursor-pointer"
-                      >
-                        <Star
-                          className={`w-6 h-6 ${
-                            s <= rating ? 'fill-amber-400 text-amber-400' : 'text-neutral-border'
-                          }`}
-                        />
-                      </button>
-                    ))}
-                    <span className="text-xs font-bold text-neutral-text-primary ml-2">{rating}/5 Stars</span>
-                  </div>
-                </div>
-
-                <div className="space-y-1">
-                  <label className="text-xs font-bold text-neutral-text-primary">Your Review / Feedback *</label>
-                  <textarea
-                    required
-                    rows={3}
-                    value={comment}
-                    onChange={(e) => setComment(e.target.value)}
-                    placeholder="Share your experience regarding the consultation, punctuality, and medical care..."
-                    className="w-full p-3 rounded-xl border border-neutral-border text-xs text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
-                  />
-                </div>
-
-                <button
-                  type="submit"
-                  disabled={submittingReview}
-                  className="btn-accent text-xs py-2 px-5 cursor-pointer"
-                >
-                  {submittingReview ? 'Submitting Review...' : 'Submit Review'}
-                </button>
-              </form>
-            )}
           </div>
-        )}
+        </aside>
       </div>
 
       {/* Cancellation Confirmation Modal */}
       {cancelModalOpen && (
-        <div className="fixed inset-0 z-50 bg-black/50 flex items-center justify-center p-4">
-          <div className="bg-white rounded-3xl p-6 sm:p-8 max-w-md w-full space-y-4 shadow-docyra-elevated animate-fadeIn">
-            <div className="w-12 h-12 rounded-full bg-rose-100 text-rose-600 flex items-center justify-center mx-auto">
-              <AlertTriangle className="w-6 h-6" />
+        <div className="fixed inset-0 z-50 bg-[#1A2E2E]/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="animate-fadeIn bg-white rounded-2xl border border-neutral-border p-6 sm:p-8 max-w-md w-full space-y-5 shadow-[0_20px_48px_rgba(26,46,46,0.16)]">
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" strokeWidth={1.5} />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-lg font-semibold text-neutral-text-primary">
+                  Cancel appointment
+                </h3>
+                <p className="text-sm text-neutral-text-secondary leading-5">
+                  Cancel your visit with{' '}
+                  <span className="font-medium text-neutral-text-primary">{doctorName}</span> on{' '}
+                  <span className="tabular-nums">
+                    {appointment.slotStart
+                      ? format(new Date(appointment.slotStart), 'EEE, dd MMM yyyy')
+                      : 'the scheduled date'}
+                  </span>
+                  ?
+                </p>
+              </div>
             </div>
 
-            <div className="text-center space-y-1">
-              <h3 className="text-lg font-bold text-neutral-text-primary">Cancel Appointment?</h3>
-              <p className="text-xs text-neutral-text-secondary">
-                Are you sure you want to cancel your appointment with <strong className="text-neutral-text-primary">Dr. {doctorName}</strong> on {appointment.slotStart ? format(new Date(appointment.slotStart), 'EEEE, MMM dd, yyyy') : 'scheduled date'}?
-              </p>
-              {hoursUntilAppointment < 24 && (
-                <div className="p-2.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-[11px] text-left mt-2">
-                  <span className="font-bold block">Notice:</span>
-                  This appointment is scheduled within 24 hours. Confirming will cancel your reservation and free up the slot immediately.
-                </div>
-              )}
-            </div>
+            {hoursUntilAppointment < 24 && (
+              <div className="p-3 rounded-xl bg-amber-50 border border-amber-200 text-amber-900 text-xs leading-5">
+                <span className="font-semibold block">Within 24 hours</span>
+                Confirming will cancel your reservation and release the slot immediately.
+              </div>
+            )}
 
-            <div className="space-y-1">
-              <label className="text-xs font-bold text-neutral-text-primary">Reason for cancellation (optional)</label>
+            <div className="space-y-1.5">
+              <label className="text-xs font-medium text-neutral-text-primary block">
+                Reason for cancellation (optional)
+              </label>
               <input
                 type="text"
                 value={cancelReason}
                 onChange={(e) => setCancelReason(e.target.value)}
-                placeholder="e.g. Schedule conflict, feeling better..."
-                className="w-full p-2.5 rounded-xl border border-neutral-border text-xs text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                placeholder="Schedule conflict or feeling better"
+                className="w-full h-10 px-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary"
               />
             </div>
 
-            <div className="pt-2 flex items-center justify-end gap-3">
+            <div className="pt-2 flex items-center justify-end gap-3 border-t border-neutral-border">
               <button
                 type="button"
                 onClick={() => setCancelModalOpen(false)}
-                className="btn-outline text-xs py-2 px-4 cursor-pointer"
+                className="h-9 px-4 rounded-lg border border-neutral-border bg-white hover:bg-neutral-bg text-sm font-medium text-neutral-text-primary transition-colors duration-150 cursor-pointer"
               >
-                Keep Appointment
+                Keep appointment
               </button>
               <button
                 type="button"
                 disabled={cancelling}
                 onClick={handleCancel}
-                className="btn-outline text-xs py-2 px-4 bg-rose-600 text-white hover:bg-rose-700 border-rose-600 font-bold flex items-center gap-1.5 cursor-pointer"
+                className="h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors duration-150 cursor-pointer disabled:opacity-50"
               >
-                <XCircle className="w-3.5 h-3.5" />
-                <span>{cancelling ? 'Cancelling...' : 'Confirm Cancellation'}</span>
+                <XCircle className="w-4 h-4" strokeWidth={1.5} />
+                <span>{cancelling ? 'Cancelling...' : 'Confirm cancel'}</span>
               </button>
             </div>
           </div>
