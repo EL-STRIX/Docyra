@@ -2,6 +2,7 @@ import { useEffect, useState, useRef, useCallback } from 'react';
 import { io } from 'socket.io-client';
 import useAuth from './useAuth.js';
 import { SocketContext } from './socketContextDefinition.js';
+import { formatDoctorName } from '../utils/formatters.js';
 
 const DEFAULT_NOTIFICATIONS = [
   {
@@ -35,6 +36,7 @@ export function SocketProvider({ children }) {
   const [toasts, setToasts] = useState([]);
   const socketRef = useRef(null);
   const recentHashesRef = useRef(new Map()); // Deduplication map: key -> timestamp
+  const toastTimersRef = useRef(new Map()); // Active auto-dismiss timers: id -> timeoutId
 
   // Storage keys per user
   const userId = user?._id || user?.id;
@@ -94,8 +96,22 @@ export function SocketProvider({ children }) {
     [storageKey, seededKey]
   );
 
+  // Clear any pending toast timers when provider unmounts
+  useEffect(() => {
+    const timers = toastTimersRef.current;
+    return () => {
+      timers.forEach((timerId) => clearTimeout(timerId));
+      timers.clear();
+    };
+  }, []);
+
   // Dismiss a toast
   const dismissToast = useCallback((id) => {
+    const timerId = toastTimersRef.current.get(id);
+    if (timerId) {
+      clearTimeout(timerId);
+      toastTimersRef.current.delete(id);
+    }
     setToasts((prev) => prev.filter((t) => t.id !== id));
   }, []);
 
@@ -129,6 +145,13 @@ export function SocketProvider({ children }) {
         const match = link.match(/\/(?:appointments|dependents|doctors|waitlist)\/([a-zA-Z0-9]+)/);
         if (match) {
           entityId = match[1];
+        }
+      }
+
+      // Prune expired dedup entries (> 8 seconds) so Map never grows unboundedly
+      for (const [k, ts] of recentHashesRef.current.entries()) {
+        if (now - ts >= 8000) {
+          recentHashesRef.current.delete(k);
         }
       }
 
@@ -202,10 +225,11 @@ export function SocketProvider({ children }) {
           return [newNotif, ...prev.slice(0, 3)];
         });
 
-        // Auto-dismiss toast after 5.5s
-        setTimeout(() => {
+        // Auto-dismiss toast after 5.5s (tracked so manual dismiss/unmount clears it cleanly)
+        const timerId = setTimeout(() => {
           dismissToast(newNotif.id);
         }, 5500);
+        toastTimersRef.current.set(newNotif.id, timerId);
       }
     },
     [persistNotifications, dismissToast]
@@ -279,8 +303,14 @@ export function SocketProvider({ children }) {
 
     const derivedBackendUrl = import.meta.env.VITE_API_BASE_URL
       ? import.meta.env.VITE_API_BASE_URL.replace(/\/api\/v1\/?$/, '')
-      : 'http://localhost:5000';
+      : typeof window !== 'undefined' && window.location.hostname === 'localhost'
+      ? 'http://localhost:5000'
+      : '';
     const socketUrl = import.meta.env.VITE_SOCKET_URL || derivedBackendUrl;
+
+    if (!socketUrl) {
+      return;
+    }
 
     const newSocket = io(socketUrl, {
       withCredentials: true,
@@ -296,7 +326,7 @@ export function SocketProvider({ children }) {
 
     // 1. Appointment Booked / Confirmed
     newSocket.on('appointment:created', (payload) => {
-      const docName = payload.doctorName ? `Dr. ${payload.doctorName.replace(/^Dr\.\s*/i, '')}` : 'your doctor';
+      const docName = formatDoctorName(payload.doctorName, 'your doctor');
       const dateText = payload.date || (payload.slotStart ? new Date(payload.slotStart).toDateString() : 'scheduled date');
       addNotification({
         type: 'appointment:created',
@@ -338,7 +368,7 @@ export function SocketProvider({ children }) {
 
     // 4. Appointment Reminder
     newSocket.on('appointment:reminder', (payload) => {
-      const docName = payload.doctorName ? `Dr. ${payload.doctorName.replace(/^Dr\.\s*/i, '')}` : 'your doctor';
+      const docName = formatDoctorName(payload.doctorName, 'your doctor');
       addNotification({
         type: 'appointment:reminder',
         category: 'appointment',
