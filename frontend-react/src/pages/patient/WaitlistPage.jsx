@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import {
@@ -14,6 +14,7 @@ import {
 import waitlistApi from '../../services/waitlist.api.js';
 import doctorsApi from '../../services/doctors.api.js';
 import useSocket from '../../context/useSocket.js';
+import useSocketEvent from '../../context/useSocketEvent.js';
 import AnimatedSelect from '../../components/common/AnimatedSelect.jsx';
 
 const formatDoctorName = (doc) => {
@@ -67,7 +68,7 @@ export function WaitlistPage() {
   const [confirmRemoveItem, setConfirmRemoveItem] = useState(null);
   const [error, setError] = useState(null);
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     try {
       const [wRes, dRes] = await Promise.allSettled([
         waitlistApi.getMyWaitlists(),
@@ -85,11 +86,14 @@ export function WaitlistPage() {
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   useEffect(() => {
     loadData();
-  }, []);
+  }, [loadData]);
+
+  useSocketEvent('waitlist:slotAvailable', () => loadData());
+  useSocketEvent('appointment:cancelled', () => loadData());
 
   const sortedDoctors = useMemo(() => {
     return [...doctors].sort((a, b) => {
@@ -105,10 +109,26 @@ export function WaitlistPage() {
     return map;
   }, [doctors]);
 
+  const activeDoctorIds = useMemo(() => {
+    return new Set(
+      waitlists
+        .filter((w) => ['waiting', 'notified'].includes(w.status))
+        .map((w) => (typeof w.doctorId === 'object' ? w.doctorId?._id : w.doctorId))
+        .filter(Boolean)
+    );
+  }, [waitlists]);
+
   const doctorOptions = useMemo(() => {
+    const availableDoctors = sortedDoctors.filter((doc) => !activeDoctorIds.has(doc._id));
     return [
-      { value: '', label: 'Select a physician' },
-      ...sortedDoctors.map((doc) => {
+      {
+        value: '',
+        label:
+          availableDoctors.length > 0
+            ? 'Select a physician'
+            : 'All doctors already on your waitlist',
+      },
+      ...availableDoctors.map((doc) => {
         const docName = formatDoctorName(doc);
         const details = getDoctorSubtitle(doc);
         return {
@@ -117,7 +137,7 @@ export function WaitlistPage() {
         };
       }),
     ];
-  }, [sortedDoctors]);
+  }, [sortedDoctors, activeDoctorIds]);
 
   const handleJoinWaitlist = async (e) => {
     e.preventDefault();
@@ -132,15 +152,23 @@ export function WaitlistPage() {
 
       if (res.success) {
         setShowJoinModal(false);
+        setDoctorId('');
         const selectedDoc = doctors.find((d) => d._id === doctorId);
         const docName = formatDoctorName(selectedDoc);
+        const createdEntry = res.data?.waitlist || res.data || {};
+        const openCount = Number(createdEntry.openSlotCount || 0);
         loadData();
         if (addNotification) {
           addNotification({
-            type: 'waitlist:joined',
+            type: openCount > 0 ? 'waitlist:slotAvailable' : 'waitlist:joined',
             category: 'waitlist',
-            title: 'Waitlist Joined',
-            message: `You are queued for upcoming openings with ${docName}.`,
+            title: openCount > 0 ? 'Open Slots Available' : 'Waitlist Joined',
+            message:
+              openCount > 0
+                ? `${docName} currently has ${openCount} open appointment ${
+                    openCount === 1 ? 'slot' : 'slots'
+                  } available to book.`
+                : `You are queued for upcoming openings with ${docName}.`,
             link: '/waitlist',
             actionLabel: 'View Waitlist',
           });
@@ -273,7 +301,9 @@ export function WaitlistPage() {
               (typeof mergedDoc.clinicId === 'object' ? mergedDoc.clinicId?.name : '') ||
               (mergedDoc.clinicAddress ? 'Independent Practice' : '');
             const fee = Number(mergedDoc.consultationFee || 0);
-            const isNotified = !!w.notifiedAt;
+            const openSlotCount = Number(w.openSlotCount || 0);
+            const isSlotAvailable = openSlotCount > 0 || w.status === 'notified' || !!w.notifiedAt;
+            const nextOpening = w.nextOpenSlotStart ? new Date(w.nextOpenSlotStart) : null;
             const avatarInitial =
               docName.replace(/^(dr\.?|prof\.?)\s+/i, '').charAt(0).toUpperCase() || 'D';
 
@@ -284,10 +314,14 @@ export function WaitlistPage() {
               >
                 <div className="space-y-4">
                   <div className="flex items-center justify-between gap-2">
-                    {isNotified ? (
-                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80">
+                    {isSlotAvailable ? (
+                      <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-emerald-50 text-emerald-700 border border-emerald-200/80 tabular-nums">
                         <span className="w-1.5 h-1.5 rounded-full bg-emerald-600" />
-                        <span>Slot available</span>
+                        <span>
+                          {openSlotCount > 0
+                            ? `Slot available · ${openSlotCount} open`
+                            : 'Slot available'}
+                        </span>
                       </span>
                     ) : (
                       <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-xs font-medium bg-amber-50 text-amber-800 border border-amber-200/80">
@@ -325,6 +359,11 @@ export function WaitlistPage() {
                           <span className="truncate">{clinic}</span>
                         </p>
                       )}
+                      {nextOpening && (
+                        <p className="text-xs text-emerald-700 font-medium tabular-nums pt-0.5">
+                          Next opening: {format(nextOpening, 'EEE, dd MMM · hh:mm a')}
+                        </p>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -334,7 +373,7 @@ export function WaitlistPage() {
                     to={`/doctors/${rawDocId}`}
                     className="group h-9 px-4 rounded-lg bg-brand-accent hover:bg-brand-accent-hover text-neutral-text-primary text-xs font-semibold inline-flex items-center gap-1.5 transition-colors duration-150"
                   >
-                    <span>View calendar</span>
+                    <span>{isSlotAvailable ? 'Book open slot' : 'View calendar'}</span>
                     <ArrowRight
                       className="w-3.5 h-3.5 transition-transform duration-150 group-hover:translate-x-0.5"
                       strokeWidth={1.5}

@@ -1,5 +1,5 @@
 import mongoose from 'mongoose';
-import { Waitlist, DoctorProfile } from '../models/index.js';
+import { Waitlist, DoctorProfile, AppointmentSlot } from '../models/index.js';
 import { appointmentService } from './appointmentService.js';
 import {
   NotFoundError,
@@ -11,6 +11,21 @@ import logger from '../utils/logger.js';
 import notificationService from './notificationService.js';
 
 class WaitlistService {
+  /**
+   * Filter future open slots matching optional waitlist date window
+   */
+  _filterMatchingSlots(slots, desiredStart, desiredEnd) {
+    if (!slots || slots.length === 0) return [];
+    const startBound = desiredStart ? new Date(desiredStart) : null;
+    const endBound = desiredEnd ? new Date(desiredEnd) : null;
+    return slots.filter((slot) => {
+      const t = new Date(slot.slotStart);
+      if (startBound && t < startBound) return false;
+      if (endBound && t > endBound) return false;
+      return true;
+    });
+  }
+
   /**
    * Patient: Join waitlist for a doctor (optional date range)
    */
@@ -41,19 +56,40 @@ class WaitlistService {
       throw new BadRequestError('desiredDateRangeEnd must be after desiredDateRangeStart', ERROR_CODES.VALIDATION_ERROR);
     }
 
-    // Check for duplicate active waitlist
+    const now = new Date();
+    const futureOpenSlots = await AppointmentSlot.find({
+      doctorId: doctor._id,
+      isBooked: false,
+      slotStart: { $gte: now },
+    })
+      .select('slotStart')
+      .sort({ slotStart: 1 })
+      .lean();
+
+    const matchingOpenSlots = this._filterMatchingSlots(futureOpenSlots, startDate, endDate);
+    const hasOpenSlots = matchingOpenSlots.length > 0;
+
+    // Prevent duplicate active waitlist entries (waiting or notified) for the same doctor
     const query = {
       patientId: new mongoose.Types.ObjectId(patientId),
       doctorId: doctor._id,
-      status: 'waiting',
+      status: { $in: ['waiting', 'notified'] },
     };
     if (startDate) query.desiredDateRangeStart = startDate;
     if (endDate) query.desiredDateRangeEnd = endDate;
 
-    const existing = await Waitlist.findOne(query);
+    const existing = await Waitlist.findOne(query).sort({ createdAt: 1 });
 
     if (existing) {
-      return existing;
+      if (hasOpenSlots && existing.status === 'waiting') {
+        existing.status = 'notified';
+        existing.notifiedAt = existing.notifiedAt || now;
+        await existing.save();
+      }
+      const existingObj = existing.toObject();
+      existingObj.openSlotCount = matchingOpenSlots.length;
+      existingObj.nextOpenSlotStart = matchingOpenSlots[0]?.slotStart || null;
+      return existingObj;
     }
 
     const waitlistEntry = await Waitlist.create({
@@ -61,11 +97,18 @@ class WaitlistService {
       doctorId: doctor._id,
       desiredDateRangeStart: startDate,
       desiredDateRangeEnd: endDate,
-      status: 'waiting',
+      status: hasOpenSlots ? 'notified' : 'waiting',
+      notifiedAt: hasOpenSlots ? now : null,
+      claimExpiresAt: null,
     });
 
-    logger.info(`Patient ${patientId} joined waitlist for Doctor ${doctorId}`);
-    return waitlistEntry;
+    logger.info(
+      `Patient ${patientId} joined waitlist for Doctor ${doctorId} (status: ${waitlistEntry.status}, openSlots: ${matchingOpenSlots.length})`
+    );
+    const entryObj = waitlistEntry.toObject();
+    entryObj.openSlotCount = matchingOpenSlots.length;
+    entryObj.nextOpenSlotStart = matchingOpenSlots[0]?.slotStart || null;
+    return entryObj;
   }
 
   /**
@@ -166,7 +209,7 @@ class WaitlistService {
   }
 
   /**
-   * Patient: List my waitlist entries
+   * Patient: List my waitlist entries with live open slot availability
    */
   async getMyWaitlists(patientId) {
     const entries = await Waitlist.find({
@@ -184,7 +227,92 @@ class WaitlistService {
       .sort({ createdAt: -1 })
       .lean();
 
-    return entries;
+    if (entries.length === 0) {
+      return entries;
+    }
+
+    const now = new Date();
+    const doctorIds = [
+      ...new Set(
+        entries
+          .map((e) => (typeof e.doctorId === 'object' ? e.doctorId?._id : e.doctorId))
+          .filter(Boolean)
+          .map((id) => id.toString())
+      ),
+    ];
+
+    const openSlots = await AppointmentSlot.find({
+      doctorId: { $in: doctorIds.map((id) => new mongoose.Types.ObjectId(id)) },
+      isBooked: false,
+      slotStart: { $gte: now },
+    })
+      .select('doctorId slotStart')
+      .sort({ slotStart: 1 })
+      .lean();
+
+    const slotsByDoctor = new Map();
+    for (const slot of openSlots) {
+      const key = slot.doctorId.toString();
+      if (!slotsByDoctor.has(key)) {
+        slotsByDoctor.set(key, []);
+      }
+      slotsByDoctor.get(key).push(slot);
+    }
+
+    const bulkUpdates = [];
+    const enriched = entries.map((entry) => {
+      const docId =
+        (typeof entry.doctorId === 'object' ? entry.doctorId?._id : entry.doctorId)?.toString() || '';
+      const doctorSlots = slotsByDoctor.get(docId) || [];
+      const matchingSlots = this._filterMatchingSlots(
+        doctorSlots,
+        entry.desiredDateRangeStart,
+        entry.desiredDateRangeEnd
+      );
+      const openSlotCount = matchingSlots.length;
+      const nextOpenSlotStart = matchingSlots[0]?.slotStart || null;
+
+      let status = entry.status;
+      let notifiedAt = entry.notifiedAt;
+
+      if (openSlotCount > 0 && status === 'waiting') {
+        status = 'notified';
+        notifiedAt = notifiedAt || now;
+        bulkUpdates.push({
+          updateOne: {
+            filter: { _id: entry._id },
+            update: { $set: { status: 'notified', notifiedAt } },
+          },
+        });
+      } else if (
+        openSlotCount === 0 &&
+        status === 'notified' &&
+        (!entry.claimExpiresAt || new Date(entry.claimExpiresAt) <= now)
+      ) {
+        status = 'waiting';
+        notifiedAt = null;
+        bulkUpdates.push({
+          updateOne: {
+            filter: { _id: entry._id },
+            update: { $set: { status: 'waiting', notifiedAt: null, claimExpiresAt: null } },
+          },
+        });
+      }
+
+      return {
+        ...entry,
+        status,
+        notifiedAt,
+        openSlotCount,
+        nextOpenSlotStart,
+      };
+    });
+
+    if (bulkUpdates.length > 0) {
+      await Waitlist.bulkWrite(bulkUpdates);
+    }
+
+    return enriched;
   }
 
   /**
