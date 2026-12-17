@@ -1,11 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
-import { Search, Building2, Calendar, Stethoscope, Filter } from 'lucide-react';
+import { Search, Building2, Calendar, Stethoscope, Filter, ArrowRight, Star } from 'lucide-react';
 
 import doctorsApi from '../../services/doctors.api.js';
 import specializationsApi from '../../services/specializations.api.js';
 import clinicsApi from '../../services/clinics.api.js';
 import RatingStars from '../../components/common/RatingStars.jsx';
+import AnimatedSelect from '../../components/common/AnimatedSelect.jsx';
 
 export function DoctorsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -73,9 +74,6 @@ export function DoctorsPage() {
       {/* Header */}
       <section className="pt-12 pb-14 hero-gradient border-b border-neutral-border/60">
         <div className="max-w-4xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
-          <span className="badge-primary uppercase tracking-wider text-[11px]">
-            Verified Medical Directory
-          </span>
           <h1 className="text-4xl sm:text-5xl font-extrabold text-neutral-text-primary tracking-tight">
             Find Your Doctor & Specialist
           </h1>
@@ -99,190 +97,235 @@ export function DoctorsPage() {
         </div>
       </section>
 
-      {/* Main Content with Filter Sidebar and Results */}
-      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="grid grid-cols-1 lg:grid-cols-4 gap-8 items-start">
-          {/* Filter Sidebar */}
-          <div className="bg-white p-6 rounded-2xl border border-neutral-border shadow-sm space-y-6 lg:sticky lg:top-24">
-            <div className="flex items-center justify-between border-b border-neutral-border pb-3">
-              <div className="flex items-center gap-2 font-bold text-sm text-neutral-text-primary">
-                <Filter className="w-4 h-4 text-brand-primary" />
-                <span>Filters</span>
-              </div>
-              {(query || selectedSpec || selectedClinic || minRating) && (
-                <button
-                  onClick={() => setSearchParams({})}
-                  className="text-xs text-brand-primary font-semibold hover:underline"
-                >
-                  Clear All
-                </button>
-              )}
-            </div>
-
+      {/* Top Filter Bar & Doctors Grid */}
+      <section className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 space-y-8">
+        {/* Top Filter Bar */}
+        <div className="bg-white p-4 sm:p-5 rounded-2xl border border-neutral-border shadow-[0_1px_2px_rgba(26,46,46,0.04)] space-y-4">
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4 items-end">
             {/* Specialization Filter */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-neutral-text-secondary">
-                Specialization
+            <div className="lg:col-span-4 space-y-1.5">
+              <label className="text-xs font-medium text-neutral-text-secondary flex items-center gap-1.5">
+                <Stethoscope className="w-3.5 h-3.5 text-brand-primary" strokeWidth={1.5} />
+                <span>Specialization</span>
               </label>
-              <select
+              <AnimatedSelect
                 value={activeSpecId}
-                onChange={(e) => updateFilter('specialization', e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-neutral-border text-xs text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary bg-neutral-bg cursor-pointer"
-              >
-                <option value="">All Specializations</option>
-                {specializations.map((s) => (
-                  <option key={s._id} value={s._id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => updateFilter('specialization', val)}
+                ariaLabel="Filter by specialization"
+                placeholder="All Specializations"
+                buttonClassName="h-10 text-xs bg-neutral-bg"
+                options={[
+                  { value: '', label: 'All Specializations' },
+                  ...specializations.map((s) => ({ value: s._id, label: s.name })),
+                ]}
+              />
             </div>
 
             {/* Clinic Filter */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-neutral-text-secondary">
-                Partner Clinic
+            <div className="lg:col-span-4 space-y-1.5">
+              <label className="text-xs font-medium text-neutral-text-secondary flex items-center gap-1.5">
+                <Building2 className="w-3.5 h-3.5 text-brand-primary" strokeWidth={1.5} />
+                <span>Partner clinic</span>
               </label>
-              <select
+              <AnimatedSelect
                 value={selectedClinic}
-                onChange={(e) => updateFilter('clinicId', e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-neutral-border text-xs text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary bg-neutral-bg"
-              >
-                <option value="">All Clinics & Independent</option>
-                {clinics.map((c) => (
-                  <option key={c._id} value={c._id}>
-                    {c.name} ({c.city})
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => updateFilter('clinicId', val)}
+                ariaLabel="Filter by partner clinic"
+                placeholder="All Clinics & Independent"
+                buttonClassName="h-10 text-xs bg-neutral-bg"
+                options={[
+                  { value: '', label: 'All Clinics & Independent' },
+                  ...clinics.map((c) => ({
+                    value: c._id,
+                    label: `${c.name}${c.city ? ` (${c.city})` : ''}`,
+                  })),
+                ]}
+              />
             </div>
 
             {/* Rating Filter */}
-            <div className="space-y-2">
-              <label className="text-xs font-bold uppercase tracking-wider text-neutral-text-secondary">
-                Minimum Rating
+            <div className="lg:col-span-2 space-y-1.5">
+              <label className="text-xs font-medium text-neutral-text-secondary flex items-center gap-1.5">
+                <Star className="w-3.5 h-3.5 text-brand-primary" strokeWidth={1.5} />
+                <span>Minimum rating</span>
               </label>
-              <select
+              <AnimatedSelect
                 value={minRating}
-                onChange={(e) => updateFilter('minRating', e.target.value)}
-                className="w-full p-2.5 rounded-xl border border-neutral-border text-xs text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary bg-neutral-bg"
-              >
-                <option value="">Any Rating</option>
-                <option value="4.5">4.5+ Stars</option>
-                <option value="4.0">4.0+ Stars</option>
-                <option value="3.5">3.5+ Stars</option>
-              </select>
+                onChange={(val) => updateFilter('minRating', val)}
+                ariaLabel="Filter by minimum rating"
+                placeholder="Any Rating"
+                buttonClassName="h-10 text-xs bg-neutral-bg"
+                options={[
+                  { value: '', label: 'Any Rating' },
+                  { value: '4.5', label: '4.5+ Stars' },
+                  { value: '4.0', label: '4.0+ Stars' },
+                  { value: '3.5', label: '3.5+ Stars' },
+                ]}
+              />
+            </div>
+
+            {/* Filter Status / Clear */}
+            <div className="lg:col-span-2 flex items-center justify-between lg:justify-end gap-3 h-10">
+              {(query || selectedSpec || selectedClinic || minRating) ? (
+                <button
+                  type="button"
+                  onClick={() => setSearchParams({})}
+                  className="w-full lg:w-auto h-10 px-4 rounded-lg border border-neutral-border bg-neutral-bg hover:border-brand-primary text-xs font-medium text-neutral-text-primary inline-flex items-center justify-center gap-1.5 transition-colors duration-150 cursor-pointer"
+                >
+                  <Filter className="w-3.5 h-3.5 text-brand-primary" strokeWidth={1.5} />
+                  <span>Clear all</span>
+                </button>
+              ) : (
+                <span className="text-xs text-neutral-text-secondary tabular-nums">
+                  <span className="font-semibold text-neutral-text-primary">{doctors.length}</span>{' '}
+                  {doctors.length === 1 ? 'doctor' : 'doctors'}
+                </span>
+              )}
             </div>
           </div>
 
-          {/* Doctors Grid */}
-          <div className="lg:col-span-3 space-y-6">
-            <div className="flex items-center justify-between text-xs text-neutral-text-secondary">
-              <span>Showing <strong>{doctors.length}</strong> verified doctors</span>
+          {(query || selectedSpec || selectedClinic || minRating) && (
+            <div className="pt-3 border-t border-neutral-border flex items-center justify-between text-xs text-neutral-text-secondary tabular-nums">
+              <span>
+                Showing <span className="font-semibold text-neutral-text-primary">{doctors.length}</span>{' '}
+                {doctors.length === 1 ? 'verified doctor' : 'verified doctors'}
+              </span>
             </div>
+          )}
+        </div>
 
-            {loading ? (
-              <div className="text-center py-20 text-neutral-text-secondary">
-                <div className="w-8 h-8 border-2 border-brand-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
-                <p className="text-sm">Searching doctor directory...</p>
+        {/* Doctors Grid */}
+        {loading ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {[1, 2, 3, 4, 5, 6].map((n) => (
+              <div
+                key={n}
+                className="bg-white rounded-2xl border border-neutral-border p-6 h-64 flex flex-col justify-between"
+              >
+                <div className="space-y-3">
+                  <div className="h-12 w-12 bg-neutral-bg rounded-xl" />
+                  <div className="h-5 w-1/2 bg-neutral-bg rounded" />
+                  <div className="h-4 w-3/4 bg-neutral-bg rounded" />
+                </div>
+                <div className="h-9 w-full bg-neutral-bg rounded-lg" />
               </div>
-            ) : doctors.length === 0 ? (
-              <div className="bg-white rounded-3xl border border-neutral-border p-12 text-center space-y-3">
-                <Stethoscope className="w-10 h-10 text-neutral-text-secondary mx-auto" />
-                <h3 className="text-base font-bold text-neutral-text-primary">No Doctors Match Your Search</h3>
-                <p className="text-xs text-neutral-text-secondary max-w-sm mx-auto">
-                  Try adjusting your keywords, specialization, or clinic filters.
-                </p>
-                <button
-                  onClick={() => setSearchParams({})}
-                  className="btn-outline text-xs mt-2"
+            ))}
+          </div>
+        ) : doctors.length === 0 ? (
+          <div className="bg-white rounded-2xl border border-neutral-border p-12 text-center space-y-4 max-w-md mx-auto">
+            <div className="w-10 h-10 rounded-lg bg-neutral-bg border border-neutral-border flex items-center justify-center mx-auto text-neutral-text-secondary">
+              <Stethoscope className="w-4 h-4" strokeWidth={1.5} />
+            </div>
+            <div className="space-y-1">
+              <h3 className="text-base font-semibold text-neutral-text-primary">
+                No doctors match your search
+              </h3>
+              <p className="text-xs text-neutral-text-secondary">
+                Try adjusting your keywords, specialization, or clinic filters.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={() => setSearchParams({})}
+              className="h-9 px-4 rounded-lg border border-neutral-border bg-neutral-bg hover:border-brand-primary text-xs font-medium text-neutral-text-primary transition-colors duration-150 cursor-pointer"
+            >
+              Reset all filters
+            </button>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {doctors.map((doctor) => {
+              const docUser = typeof doctor.userId === 'object' && doctor.userId !== null ? doctor.userId : {};
+              const docSpec = typeof doctor.specializationId === 'object' && doctor.specializationId !== null ? doctor.specializationId : {};
+              const docClinic = typeof doctor.clinicId === 'object' && doctor.clinicId !== null ? doctor.clinicId : {};
+
+              const doctorName = doctor.name || docUser.name || 'Doctor';
+              const specName = doctor.specializationName || docSpec.name || 'Medical Specialist';
+              const clinicName = doctor.clinicName || docClinic.name || doctor.clinicAddress || 'Independent Practice';
+              const clinicCity = doctor.clinicCity || docClinic.city || '';
+              const qualificationsText = Array.isArray(doctor.qualifications)
+                ? doctor.qualifications.join(', ')
+                : doctor.qualifications || 'MBBS, MD';
+              const initialChar =
+                doctorName
+                  .replace(/^Dr\.\s*/i, '')
+                  .charAt(0)
+                  .toUpperCase() || 'D';
+
+              return (
+                <div
+                  key={doctor._id}
+                  className="bg-white rounded-2xl border border-neutral-border p-6 flex flex-col justify-between space-y-6 shadow-[0_1px_2px_rgba(26,46,46,0.04)] hover:border-brand-primary/60 hover:shadow-[0_8px_24px_rgba(26,46,46,0.06)] transition-[border-color,box-shadow] duration-150"
                 >
-                  Reset All Filters
-                </button>
-              </div>
-            ) : (
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                {doctors.map((doctor) => {
-                  const docUser = typeof doctor.userId === 'object' && doctor.userId !== null ? doctor.userId : {};
-                  const docSpec = typeof doctor.specializationId === 'object' && doctor.specializationId !== null ? doctor.specializationId : {};
-                  const docClinic = typeof doctor.clinicId === 'object' && doctor.clinicId !== null ? doctor.clinicId : {};
-
-                  const doctorName = doctor.name || docUser.name || 'Doctor';
-                  const specName = doctor.specializationName || docSpec.name || 'Medical Specialist';
-                  const clinicName = doctor.clinicName || docClinic.name || doctor.clinicAddress || 'Independent Practice';
-                  const clinicCity = doctor.clinicCity || docClinic.city || '';
-
-                  return (
-                    <div
-                      key={doctor._id}
-                      className="card-docyra p-6 flex flex-col justify-between space-y-5 hover:-translate-y-1 transition-all"
-                    >
-                      <div className="space-y-4">
-                        <div className="flex items-start gap-4">
-                          <div className="w-14 h-14 rounded-2xl bg-brand-primary text-white flex items-center justify-center font-bold text-xl shrink-0">
-                            {doctorName ? doctorName.charAt(0) : 'D'}
-                          </div>
-                          <div className="space-y-1 min-w-0">
-                            <h3 className="font-bold text-base text-neutral-text-primary truncate">
-                              {doctorName}
-                            </h3>
-                            <p className="text-xs font-semibold text-brand-primary">
-                              {specName}
-                            </p>
-                            <p className="text-[11px] text-neutral-text-secondary truncate">
-                              {doctor.qualifications || 'MBBS, MD'} &bull; {doctor.yearsExperience ? `${doctor.yearsExperience} yrs exp` : 'Experienced'}
-                            </p>
-                          </div>
-                        </div>
-
-                        {/* Clinic Affiliation Badge */}
-                        <div className="flex items-center gap-1.5 text-xs text-neutral-text-secondary">
-                          <Building2 className="w-3.5 h-3.5 text-brand-primary shrink-0" />
-                          <span className="truncate">
-                            {clinicName}{clinicCity ? ` (${clinicCity})` : ''}
-                          </span>
-                        </div>
-
-                        {/* Rating & Fee */}
-                        <div className="pt-2 flex items-center justify-between border-t border-neutral-border/70 text-xs">
-                          <RatingStars rating={doctor.avgRating} totalReviews={doctor.totalReviews} />
-                          <div className="text-right">
-                            <span className="text-[10px] text-neutral-text-secondary block">Consultation</span>
-                            <span className="font-bold text-sm text-neutral-text-primary">
-                              ₹{doctor.consultationFee || 500}
-                            </span>
-                          </div>
-                        </div>
-
-                        {doctor.bio && (
-                          <p className="text-xs text-neutral-text-secondary line-clamp-2 leading-relaxed">
-                            {doctor.bio}
-                          </p>
-                        )}
+                  <div className="space-y-4">
+                    <div className="flex items-start gap-4">
+                      <div className="w-12 h-12 rounded-xl bg-brand-primary text-white flex items-center justify-center font-medium text-base shrink-0">
+                        {initialChar}
                       </div>
-
-                      <div className="pt-3 flex items-center gap-2">
-                        <Link
-                          to={`/doctors/${doctor._id}`}
-                          className="btn-outline flex-1 text-xs py-2"
-                        >
-                          View Bio
-                        </Link>
-                        <Link
-                          to={`/doctors/${doctor._id}`}
-                          className="btn-accent flex-1 text-xs py-2"
-                        >
-                          <Calendar className="w-3.5 h-3.5" />
-                          Book Slot
-                        </Link>
+                      <div className="space-y-1 min-w-0">
+                        <h3 className="font-semibold text-base text-neutral-text-primary truncate">
+                          {doctorName}
+                        </h3>
+                        <p className="text-xs font-medium text-brand-primary">
+                          {specName}
+                        </p>
+                        <p className="text-xs text-neutral-text-secondary truncate">
+                          {qualificationsText}
+                          {doctor.yearsExperience ? (
+                            <span className="tabular-nums"> &middot; {doctor.yearsExperience} yrs exp</span>
+                          ) : null}
+                        </p>
                       </div>
                     </div>
-                  );
-                })}
-              </div>
-            )}
+
+                    <div className="flex items-center gap-2 text-xs text-neutral-text-secondary">
+                      <Building2 className="w-4 h-4 text-brand-primary shrink-0" strokeWidth={1.5} />
+                      <span className="truncate">
+                        {clinicName}{clinicCity ? `, ${clinicCity}` : ''}
+                      </span>
+                    </div>
+
+                    <div className="pt-3 flex items-center justify-between border-t border-neutral-border text-xs">
+                      <RatingStars rating={doctor.avgRating} totalReviews={doctor.totalReviews} />
+                      <div className="text-right">
+                        <span className="text-[#748282] block">Consultation</span>
+                        <span className="font-semibold text-sm text-neutral-text-primary tabular-nums">
+                          ₹{Number(doctor.consultationFee || 500).toLocaleString('en-IN')}
+                        </span>
+                      </div>
+                    </div>
+
+                    {doctor.bio && (
+                      <p className="text-xs text-neutral-text-secondary line-clamp-2 leading-5">
+                        {doctor.bio}
+                      </p>
+                    )}
+                  </div>
+
+                  <div className="pt-2 flex items-center gap-3">
+                    <Link
+                      to={`/doctors/${doctor._id}`}
+                      className="h-9 px-4 rounded-lg border border-neutral-border bg-neutral-bg hover:border-brand-primary text-xs font-medium text-neutral-text-primary flex-1 inline-flex items-center justify-center transition-colors duration-150"
+                    >
+                      View Bio
+                    </Link>
+                    <Link
+                      to={`/doctors/${doctor._id}`}
+                      className="group h-9 px-4 rounded-lg bg-brand-accent hover:bg-brand-accent-hover text-neutral-text-primary font-medium text-xs flex-1 inline-flex items-center justify-center gap-2 transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985]"
+                    >
+                      <Calendar className="w-4 h-4" strokeWidth={1.5} />
+                      <span>Book Slot</span>
+                      <ArrowRight
+                        className="w-4 h-4 transition-transform duration-150 group-hover:translate-x-0.5"
+                        strokeWidth={1.5}
+                      />
+                    </Link>
+                  </div>
+                </div>
+              );
+            })}
           </div>
-        </div>
+        )}
       </section>
     </div>
   );

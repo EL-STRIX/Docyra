@@ -4,6 +4,7 @@ import { ShieldCheck, CheckCircle2, AlertCircle, Building2 } from 'lucide-react'
 import doctorsApi from '../../services/doctors.api.js';
 import specializationsApi from '../../services/specializations.api.js';
 import clinicsApi from '../../services/clinics.api.js';
+import AnimatedSelect from '../../components/common/AnimatedSelect.jsx';
 
 export function DoctorApplyPage() {
   const [specializations, setSpecializations] = useState([]);
@@ -29,6 +30,8 @@ export function DoctorApplyPage() {
   const [error, setError] = useState(null);
 
   useEffect(() => {
+    let isMounted = true;
+
     async function loadData() {
       try {
         const [specRes, clinicRes] = await Promise.all([
@@ -36,17 +39,23 @@ export function DoctorApplyPage() {
           clinicsApi.getClinics({ limit: 100 }),
         ]);
 
+        if (!isMounted) return;
+
         if (specRes.success) {
           setSpecializations(specRes.data.specializations || []);
         }
 
         const clinicList = clinicRes.data?.clinics || [];
         setClinics(clinicList);
-      } catch (err) {
-        // Fallback
+      } catch {
+        // Fallback silently
       }
     }
+
     loadData();
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const handleChange = (e) => {
@@ -73,6 +82,11 @@ export function DoctorApplyPage() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setError(null);
+
+    if (!formData.specializationId) {
+      setError('Please select a primary specialization.');
+      return;
+    }
 
     if (!formData.clinicId) {
       setError('Please select a healthcare clinic facility.');
@@ -105,51 +119,63 @@ export function DoctorApplyPage() {
         setSuccess(true);
       }
     } catch (err) {
-      setError(err.response?.data?.error?.message || err.response?.data?.message || 'Failed to submit doctor application');
+      setError(
+        err.response?.data?.error?.message ||
+          err.response?.data?.message ||
+          'Failed to submit doctor application'
+      );
     } finally {
       setLoading(false);
     }
   };
 
   return (
-    <div className="space-y-12 pb-20">
+    <div className="bg-neutral-bg text-neutral-text-primary space-y-12 pb-20">
       {/* Header */}
-      <section className="pt-12 pb-14 hero-gradient border-b border-neutral-border/60">
-        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-4">
-          <span className="badge-primary uppercase tracking-wider text-[11px]">
-            Doctor Application
-          </span>
-          <h1 className="text-4xl sm:text-5xl font-extrabold text-neutral-text-primary tracking-tight">
-            Apply to Join a Partner Clinic
+      <section className="bg-white border-b border-neutral-border py-12">
+        <div className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8 text-center space-y-3">
+          <p className="text-sm font-medium text-brand-primary">Doctor onboarding</p>
+          <h1 className="hero-enter text-3xl sm:text-4xl lg:text-5xl font-medium text-neutral-text-primary tracking-[-0.02em]">
+            Apply to join a partner clinic
           </h1>
-          <p className="text-base text-neutral-text-secondary leading-relaxed max-w-xl mx-auto">
-            Choose your preferred clinic facility, submit your medical credentials, and practice seamlessly with verified patient scheduling.
+          <p className="hero-enter hero-enter-delay-1 text-base text-neutral-text-secondary leading-7 max-w-xl mx-auto">
+            Select your preferred clinic facility and submit your medical credentials for review by the clinic administrator.
           </p>
         </div>
       </section>
 
       {/* Form Container */}
       <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="card-docyra p-8 sm:p-12 space-y-8">
+        <div className="bg-white rounded-2xl border border-neutral-border p-6 sm:p-10 shadow-[0_1px_2px_rgba(26,46,46,0.04)]">
           {success ? (
-            <div className="text-center py-8 space-y-5">
-              <div className="w-16 h-16 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mx-auto">
-                <CheckCircle2 className="w-10 h-10" />
+            <div className="text-center py-8 space-y-6">
+              <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 text-semantic-success flex items-center justify-center mx-auto">
+                <CheckCircle2 className="w-5 h-5" strokeWidth={1.5} />
               </div>
               <div className="space-y-2">
-                <h2 className="text-2xl font-bold text-neutral-text-primary">
-                  Application Submitted to {submittedClinicName || 'Clinic'}!
+                <h2 className="text-2xl font-medium text-neutral-text-primary">
+                  Application submitted to {submittedClinicName || 'clinic'}
                 </h2>
-                <p className="text-sm text-neutral-text-secondary max-w-md mx-auto leading-relaxed">
-                  Your credentials and application have been sent directly to the <strong>{submittedClinicName || 'selected clinic'}</strong> administration. The clinic administrator will review your medical license and activate your doctor portal account.
+                <p className="text-sm text-neutral-text-secondary max-w-md mx-auto leading-6">
+                  Your credentials have been sent directly to{' '}
+                  <span className="font-medium text-neutral-text-primary">
+                    {submittedClinicName || 'the selected clinic'}
+                  </span>
+                  . The clinic administrator will review your license and activate your doctor portal account.
                 </p>
               </div>
-              <div className="pt-4 flex flex-col sm:flex-row gap-3 justify-center">
-                <Link to="/" className="btn-primary text-sm px-6 py-2.5">
-                  Return to Home
+              <div className="pt-2 flex flex-col sm:flex-row gap-3 justify-center">
+                <Link
+                  to="/"
+                  className="h-10 px-5 rounded-lg bg-brand-primary hover:bg-brand-primary-hover text-white font-medium text-sm inline-flex items-center justify-center transition-colors duration-150"
+                >
+                  Return to home
                 </Link>
-                <Link to="/clinics" className="btn-secondary text-sm px-6 py-2.5">
-                  View Clinics Directory
+                <Link
+                  to="/clinics"
+                  className="h-10 px-5 rounded-lg border border-neutral-border bg-neutral-bg hover:border-brand-primary text-neutral-text-primary font-medium text-sm inline-flex items-center justify-center transition-colors duration-150"
+                >
+                  View clinics directory
                 </Link>
               </div>
             </div>
@@ -157,15 +183,16 @@ export function DoctorApplyPage() {
             <form onSubmit={handleSubmit} className="space-y-6">
               {error && (
                 <div className="p-4 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-center gap-2">
-                  <AlertCircle className="w-4 h-4 shrink-0" />
+                  <AlertCircle className="w-4 h-4 shrink-0" strokeWidth={1.5} />
                   <span>{error}</span>
                 </div>
               )}
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Full Name */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary">Full Name (with Dr. title) *</label>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary block">
+                    Full name (with Dr. title) *
+                  </label>
                   <input
                     type="text"
                     name="name"
@@ -173,13 +200,14 @@ export function DoctorApplyPage() {
                     value={formData.name}
                     onChange={handleChange}
                     placeholder="Dr. Rajesh Gupta"
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="w-full h-11 px-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary transition-colors duration-150"
                   />
                 </div>
 
-                {/* Email */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary">Email Address *</label>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary block">
+                    Email address *
+                  </label>
                   <input
                     type="email"
                     name="email"
@@ -187,15 +215,16 @@ export function DoctorApplyPage() {
                     value={formData.email}
                     onChange={handleChange}
                     placeholder="doctor@example.com"
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="w-full h-11 px-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary transition-colors duration-150"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Password */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary">Portal Password *</label>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary block">
+                    Portal password *
+                  </label>
                   <input
                     type="password"
                     name="password"
@@ -204,94 +233,98 @@ export function DoctorApplyPage() {
                     value={formData.password}
                     onChange={handleChange}
                     placeholder="Min. 8 chars (upper, lower, digit)"
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="w-full h-11 px-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary transition-colors duration-150"
                   />
                 </div>
 
-                {/* Phone */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary">Contact Phone *</label>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary block">
+                    Contact phone *
+                  </label>
                   <input
                     type="tel"
                     name="phone"
                     required
                     value={formData.phone}
                     onChange={handleChange}
-                    placeholder="+91 9876543210"
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    placeholder="+91 98765 43210"
+                    className="w-full h-11 px-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary tabular-nums transition-colors duration-150"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Specialization */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary">Primary Specialization *</label>
-                  <select
-                    name="specializationId"
-                    required
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary block">
+                    Primary specialization *
+                  </label>
+                  <AnimatedSelect
                     value={formData.specializationId}
-                    onChange={handleChange}
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
-                  >
-                    <option value="">Select Specialization</option>
-                    {specializations.map((s) => (
-                      <option key={s._id} value={s._id}>
-                        {s.name}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) =>
+                      setFormData((prev) => ({ ...prev, specializationId: val }))
+                    }
+                    ariaLabel="Primary specialization"
+                    placeholder="Select specialization"
+                    options={[
+                      { value: '', label: 'Select specialization' },
+                      ...specializations.map((s) => ({ value: s._id, label: s.name })),
+                    ]}
+                  />
                 </div>
 
-                {/* Qualifications */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary">Qualifications *</label>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary block">
+                    Qualifications *
+                  </label>
                   <input
                     type="text"
                     name="qualifications"
                     required
                     value={formData.qualifications}
                     onChange={handleChange}
-                    placeholder="e.g. MBBS, MD, DM (Cardiology)"
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    placeholder="MBBS, MD, DM (Cardiology)"
+                    className="w-full h-11 px-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary transition-colors duration-150"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Doctor Medical License Number */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary">Doctor License / Registration Number *</label>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary block">
+                    Medical license / registration number *
+                  </label>
                   <input
                     type="text"
                     name="licenseNumber"
                     required
                     value={formData.licenseNumber}
                     onChange={handleChange}
-                    placeholder="e.g. MCI-2018-84729 or State Council Reg No."
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary font-mono"
+                    placeholder="MCI-2018-84729"
+                    className="w-full h-11 px-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary font-mono transition-colors duration-150"
                   />
                 </div>
 
-                {/* Years Experience */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary">Years of Experience</label>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary block">
+                    Years of experience
+                  </label>
                   <input
                     type="number"
                     name="yearsExperience"
                     min={0}
                     value={formData.yearsExperience}
                     onChange={handleChange}
-                    placeholder="e.g. 10"
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    placeholder="10"
+                    className="w-full h-11 px-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary tabular-nums transition-colors duration-150"
                   />
                 </div>
               </div>
 
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Consultation Fee */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary">Consultation Fee (₹ INR) *</label>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary block">
+                    Consultation fee (INR) *
+                  </label>
                   <input
                     type="number"
                     name="consultationFee"
@@ -299,61 +332,66 @@ export function DoctorApplyPage() {
                     min={0}
                     value={formData.consultationFee}
                     onChange={handleChange}
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                    className="w-full h-11 px-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:border-brand-primary tabular-nums transition-colors duration-150"
                   />
                 </div>
 
-                {/* Target Clinic Facility Dropdown */}
-                <div className="space-y-1.5">
-                  <label className="text-xs font-bold text-neutral-text-primary flex items-center gap-1.5">
-                    <Building2 className="w-3.5 h-3.5 text-brand-primary" />
-                    <span>Target Clinic / Hospital Facility *</span>
+                <div className="space-y-2">
+                  <label className="text-xs font-medium text-neutral-text-primary flex items-center gap-2">
+                    <Building2 className="w-4 h-4 text-brand-primary shrink-0" strokeWidth={1.5} />
+                    <span>Target clinic facility *</span>
                   </label>
-                  <select
-                    name="clinicId"
-                    required
+                  <AnimatedSelect
                     value={formData.clinicId}
-                    onChange={handleChange}
-                    className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary bg-white"
-                  >
-                    <option value="">Select Clinic to Join</option>
-                    {clinics.map((c) => (
-                      <option key={c._id} value={c._id}>
-                        {c.name} {c.city ? `(${c.city})` : (c.address?.city ? `(${c.address.city})` : '')}
-                      </option>
-                    ))}
-                  </select>
+                    onChange={(val) => {
+                      setFormData((prev) => ({ ...prev, clinicId: val }));
+                      const match = clinics.find((c) => c._id === val);
+                      if (match) setSubmittedClinicName(match.name);
+                    }}
+                    ariaLabel="Target clinic facility"
+                    placeholder="Select clinic to join"
+                    options={[
+                      { value: '', label: 'Select clinic to join' },
+                      ...clinics.map((c) => ({
+                        value: c._id,
+                        label: `${c.name}${
+                          c.city ? ` (${c.city})` : c.address?.city ? ` (${c.address.city})` : ''
+                        }`,
+                      })),
+                    ]}
+                  />
                 </div>
               </div>
 
-              {/* Bio */}
-              <div className="space-y-1.5">
-                <label className="text-xs font-bold text-neutral-text-primary">Professional Bio</label>
+              <div className="space-y-2">
+                <label className="text-xs font-medium text-neutral-text-primary block">
+                  Professional bio
+                </label>
                 <textarea
                   name="bio"
                   rows={3}
                   value={formData.bio}
                   onChange={handleChange}
-                  placeholder="Summarize your clinical focus, treatments offered, and patient approach..."
-                  className="w-full p-3 rounded-xl border border-neutral-border text-sm text-neutral-text-primary focus:outline-none focus:ring-2 focus:ring-brand-primary"
+                  placeholder="Summarize your clinical focus, treatments offered, and patient approach"
+                  className="w-full p-3 rounded-lg border border-neutral-border text-sm text-neutral-text-primary placeholder:text-[#748282] focus:outline-none focus:border-brand-primary transition-colors duration-150"
                 />
               </div>
 
               {/* License Document Upload */}
-              <div className="space-y-2 p-5 rounded-2xl border-2 border-dashed border-teal-200 bg-brand-primary-light/30">
-                <label className="text-xs font-bold text-neutral-text-primary flex items-center gap-1.5">
-                  <ShieldCheck className="w-4 h-4 text-brand-primary" />
-                  <span>Medical Registration / License Document (PDF / Image) *</span>
+              <div className="space-y-3 p-5 rounded-xl border border-neutral-border bg-neutral-bg">
+                <label className="text-xs font-medium text-neutral-text-primary flex items-center gap-2">
+                  <ShieldCheck className="w-4 h-4 text-brand-primary shrink-0" strokeWidth={1.5} />
+                  <span>Medical registration / license document (PDF or image) *</span>
                 </label>
-                <p className="text-[11px] text-neutral-text-secondary leading-relaxed">
-                  Upload your state medical council registration certificate or proof of qualification. This is strictly required for platform verification.
+                <p className="text-xs text-neutral-text-secondary leading-5">
+                  Upload your state medical council registration certificate or proof of qualification for verification.
                 </p>
                 <input
                   type="file"
                   required
                   accept=".pdf,image/*"
                   onChange={handleFileChange}
-                  className="w-full text-xs text-neutral-text-secondary file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-brand-primary file:text-white hover:file:bg-brand-primary-hover cursor-pointer"
+                  className="w-full text-xs text-neutral-text-secondary file:mr-4 file:h-9 file:px-4 file:rounded-lg file:border file:border-neutral-border file:text-xs file:font-medium file:bg-white file:text-neutral-text-primary hover:file:border-brand-primary cursor-pointer"
                 />
               </div>
 
@@ -361,9 +399,9 @@ export function DoctorApplyPage() {
               <button
                 type="submit"
                 disabled={loading}
-                className="btn-accent w-full justify-center text-sm py-3"
+                className="w-full h-11 rounded-lg bg-brand-accent hover:bg-brand-accent-hover text-neutral-text-primary font-medium text-sm transition-[background-color,transform] duration-150 ease-[cubic-bezier(0.22,1,0.36,1)] active:scale-[0.985] disabled:opacity-50 disabled:cursor-not-allowed cursor-pointer"
               >
-                {loading ? 'Submitting Application...' : 'Submit Application for Review'}
+                {loading ? 'Submitting application...' : 'Submit application for review'}
               </button>
             </form>
           )}
