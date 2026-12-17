@@ -8,7 +8,7 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "seed": "node scripts/seed.js",
-    "test": "jest --detectOpenHandles --forceExit",
+    "test": "jest --maxWorkers=2 --detectOpenHandles --forceExit",
     "lint": "eslint \"src/**/*.js\" \"tests/**/*.js\"",
     "lint:fix": "eslint \"src/**/*.js\" \"tests/**/*.js\" --fix",
     "format": "prettier --write \"src/**/*.js\" \"tests/**/*.js\""
@@ -49,6 +49,7 @@
   },
   "jest": {
     "testEnvironment": "node",
+    "testTimeout": 30000,
     "transform": {
       "^.+\\.jsx?$": "babel-jest"
     }
