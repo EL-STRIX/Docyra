@@ -38,42 +38,11 @@
   .card-docyra {
     @apply bg-neutral-surface rounded-card border border-neutral-border p-6 shadow-docyra-card hover:shadow-docyra-hover transition-all duration-200;
   }
-
-  .badge-primary {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-primary-light text-brand-primary border border-teal-100;
-  }
-
-  .badge-accent {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-brand-accent-light text-brand-accent-hover border border-amber-200;
-  }
-
-  .badge-success {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200;
-  }
-
-  .badge-warning {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-amber-50 text-amber-700 border border-amber-200;
-  }
-
-  .badge-error {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200;
-  }
-
-  .badge-info {
-    @apply inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-slate-100 text-slate-700 border border-slate-200;
-  }
 }
 
 /* Custom hero background gradient */
 .hero-gradient {
   background: radial-gradient(circle at 50% 0%, rgba(15, 92, 92, 0.12) 0%, rgba(250, 250, 248, 0) 70%);
-}
-
-.subtle-mesh {
-  background-image: radial-gradient(#0f5c5c 0.5px, transparent 0.5px), radial-gradient(#0f5c5c 0.5px, #fafaf8 0.5px);
-  background-size: 20px 20px;
-  background-position: 0 0, 10px 10px;
-  opacity: 0.05;
 }
 
 @keyframes docyraEnter {

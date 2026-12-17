@@ -49,10 +49,6 @@ export const appointmentsApi = {
       },
     };
   },
-  getIcsCalendarUrl: (id) => {
-    const baseURL = import.meta.env.VITE_API_BASE_URL || '/api/v1';
-    return `${baseURL}/appointments/${id}/ics`;
-  },
 };
 
 export default appointmentsApi;

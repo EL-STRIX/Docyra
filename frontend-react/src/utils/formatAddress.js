@@ -59,33 +59,4 @@ export function formatAddress(address, fallback = 'Address on file') {
   return fallback;
 }
 
-/**
- * Safely extracts the city from a clinic or address object/string.
- *
- * @param {object | string | null | undefined} clinicOrAddress
- * @param {string} [fallback='']
- * @returns {string}
- */
-export function getClinicCity(clinicOrAddress, fallback = '') {
-  if (!clinicOrAddress) return fallback;
-  if (typeof clinicOrAddress === 'string') return clinicOrAddress.trim();
-
-  if (typeof clinicOrAddress.city === 'string' && clinicOrAddress.city.trim()) {
-    return clinicOrAddress.city.trim();
-  }
-
-  if (clinicOrAddress.address && typeof clinicOrAddress.address === 'object' && clinicOrAddress.address.city) {
-    return String(clinicOrAddress.address.city).trim();
-  }
-
-  if (typeof clinicOrAddress.address === 'string' && clinicOrAddress.address.trim()) {
-    const parts = clinicOrAddress.address.split(',');
-    if (parts.length > 1) {
-      return parts[parts.length - 1].trim();
-    }
-  }
-
-  return fallback;
-}
-
 export default formatAddress;

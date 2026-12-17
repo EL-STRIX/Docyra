@@ -22,16 +22,6 @@ export const dependentsApi = {
       },
     };
   },
-  updateDependent: async (id, payload) => {
-    const response = await apiClient.put(`/dependents/${id}`, payload);
-    const raw = response.data;
-    return {
-      ...raw,
-      data: {
-        dependent: raw?.data?.dependent || raw?.data,
-      },
-    };
-  },
   deleteDependent: async (id) => {
     const response = await apiClient.delete(`/dependents/${id}`);
     return response.data;
