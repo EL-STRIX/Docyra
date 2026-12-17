@@ -5,6 +5,7 @@ import { Download, ShieldCheck, CheckCircle2, AlertCircle, ArrowRight } from 'lu
 import usersApi from '../../services/users.api.js';
 import useAuth from '../../context/useAuth.js';
 import useSocket from '../../context/useSocket.js';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function PrivacyDataPage() {
   const { user, refreshProfile } = useAuth();
@@ -21,14 +22,17 @@ export function PrivacyDataPage() {
     try {
       const res = await usersApi.exportMyData();
       if (res.success) {
-        const dataStr =
-          'data:text/json;charset=utf-8,' + encodeURIComponent(JSON.stringify(res.data, null, 2));
+        const blob = new Blob([JSON.stringify(res.data, null, 2)], {
+          type: 'application/json',
+        });
+        const objectUrl = URL.createObjectURL(blob);
         const downloadAnchor = document.createElement('a');
-        downloadAnchor.setAttribute('href', dataStr);
+        downloadAnchor.setAttribute('href', objectUrl);
         downloadAnchor.setAttribute('download', `docyra-patient-archive-${Date.now()}.json`);
         document.body.appendChild(downloadAnchor);
         downloadAnchor.click();
         downloadAnchor.remove();
+        URL.revokeObjectURL(objectUrl);
 
         if (addNotification) {
           addNotification({
@@ -41,8 +45,8 @@ export function PrivacyDataPage() {
           });
         }
       }
-    } catch {
-      setError('Failed to generate GDPR data export');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to generate GDPR data export'));
     } finally {
       setDownloading(false);
     }
@@ -68,8 +72,8 @@ export function PrivacyDataPage() {
           });
         }
       }
-    } catch {
-      setError('Failed to update consent');
+    } catch (err) {
+      setError(getApiErrorMessage(err, 'Failed to update consent'));
     } finally {
       setConsentUpdating(false);
     }

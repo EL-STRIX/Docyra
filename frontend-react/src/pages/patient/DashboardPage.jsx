@@ -19,11 +19,8 @@ import appointmentsApi from '../../services/appointments.api.js';
 import useAuth from '../../context/useAuth.js';
 import useSocketEvent from '../../context/useSocketEvent.js';
 import useSocket from '../../context/useSocket.js';
-
-const formatDrName = (raw) => {
-  if (!raw) return 'Doctor';
-  return /^dr\.?\s/i.test(raw.trim()) ? raw.trim() : `Dr. ${raw.trim()}`;
-};
+import FetchErrorState from '../../components/common/FetchErrorState.jsx';
+import { formatDoctorName, getApiErrorMessage } from '../../utils/formatters.js';
 
 const getRelativeDayLabel = (slotDate) => {
   const days = differenceInCalendarDays(new Date(slotDate), new Date());
@@ -37,6 +34,7 @@ export function DashboardPage() {
   const { addNotification } = useSocket() || {};
   const [appointments, setAppointments] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [filterTab, setFilterTab] = useState('upcoming'); // 'upcoming', 'past', 'cancelled'
   const [searchQuery, setSearchQuery] = useState('');
 
@@ -45,15 +43,17 @@ export function DashboardPage() {
   const [selectedCancelAppointment, setSelectedCancelAppointment] = useState(null);
   const [cancelReason, setCancelReason] = useState('');
   const [cancelling, setCancelling] = useState(false);
+  const [cancelError, setCancelError] = useState(null);
 
   const fetchAppointments = useCallback(async () => {
+    setLoadError(null);
     try {
       const res = await appointmentsApi.getMyAppointments();
       if (res.success) {
         setAppointments(res.data.appointments || []);
       }
-    } catch {
-      // Fallback
+    } catch (err) {
+      setLoadError(getApiErrorMessage(err, 'Unable to load your appointments right now.'));
     } finally {
       setLoading(false);
     }
@@ -70,6 +70,7 @@ export function DashboardPage() {
 
   const handleCancelAppointment = async () => {
     if (!selectedCancelAppointment) return;
+    setCancelError(null);
     setCancelling(true);
     try {
       const res = await appointmentsApi.cancelAppointment(selectedCancelAppointment._id, {
@@ -79,8 +80,7 @@ export function DashboardPage() {
       if (res.success) {
         setCancelModalOpen(false);
         const aptDoc = selectedCancelAppointment;
-        const docUser = aptDoc.doctorId?.userId || {};
-        const docName = docUser.name || aptDoc.doctorId?.name || 'your doctor';
+        const docName = formatDoctorName(aptDoc.doctorId, 'your doctor');
         const dateStr = aptDoc.slotStart
           ? format(new Date(aptDoc.slotStart), 'dd MMM yyyy')
           : 'the scheduled date';
@@ -92,7 +92,7 @@ export function DashboardPage() {
             type: 'appointment:cancelled',
             category: 'appointment',
             title: 'Appointment Cancelled',
-            message: `Your appointment with Dr. ${docName.replace(/^Dr\.\s*/i, '')} on ${dateStr} has been cancelled.`,
+            message: `Your appointment with ${docName} on ${dateStr} has been cancelled.`,
             link: '/dashboard',
             actionLabel: 'View Appointments',
             data: { appointmentId: aptDoc._id, ...aptDoc },
@@ -100,7 +100,7 @@ export function DashboardPage() {
         }
       }
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Failed to cancel appointment');
+      setCancelError(getApiErrorMessage(err, 'Failed to cancel appointment'));
     } finally {
       setCancelling(false);
     }
@@ -361,6 +361,12 @@ export function DashboardPage() {
               </div>
             ))}
           </div>
+        ) : loadError ? (
+          <FetchErrorState
+            title="Could not load appointments"
+            message={loadError}
+            onRetry={fetchAppointments}
+          />
         ) : displayedList.length === 0 ? (
           <div className="bg-white rounded-2xl border border-neutral-border p-12 text-center space-y-4">
             <div className="w-11 h-11 rounded-xl bg-neutral-bg border border-neutral-border flex items-center justify-center mx-auto text-neutral-text-secondary">
@@ -397,11 +403,7 @@ export function DashboardPage() {
           <div className="space-y-4">
             {displayedList.map((apt, idx) => {
               const docProfile = apt.doctorId || {};
-              const docUser =
-                typeof docProfile.userId === 'object' && docProfile.userId !== null
-                  ? docProfile.userId
-                  : {};
-              const doctorName = formatDrName(docProfile.name || docUser.name || 'Doctor');
+              const doctorName = formatDoctorName(docProfile, 'Doctor');
               const specName =
                 docProfile.specializationName ||
                 docProfile.specializationId?.name ||
@@ -617,11 +619,7 @@ export function DashboardPage() {
                 <p className="text-sm text-neutral-text-secondary leading-5">
                   Cancel your visit with{' '}
                   <span className="font-medium text-neutral-text-primary">
-                    {formatDrName(
-                      selectedCancelAppointment.doctorId?.userId?.name ||
-                        selectedCancelAppointment.doctorId?.name ||
-                        'Doctor'
-                    )}
+                    {formatDoctorName(selectedCancelAppointment.doctorId, 'Doctor')}
                   </span>{' '}
                   on{' '}
                   <span className="tabular-nums">
@@ -647,12 +645,20 @@ export function DashboardPage() {
               />
             </div>
 
+            {cancelError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertTriangle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.5} />
+                <span>{cancelError}</span>
+              </div>
+            )}
+
             <div className="pt-2 flex items-center justify-end gap-3 border-t border-neutral-border">
               <button
                 type="button"
                 onClick={() => {
                   setCancelModalOpen(false);
                   setSelectedCancelAppointment(null);
+                  setCancelError(null);
                 }}
                 className="h-9 px-4 rounded-lg border border-neutral-border bg-white hover:bg-neutral-bg text-sm font-medium text-neutral-text-primary transition-colors duration-150 cursor-pointer"
               >

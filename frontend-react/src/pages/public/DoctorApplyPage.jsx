@@ -1,14 +1,18 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { Link } from 'react-router-dom';
 import { ShieldCheck, CheckCircle2, AlertCircle, Building2 } from 'lucide-react';
 import doctorsApi from '../../services/doctors.api.js';
 import specializationsApi from '../../services/specializations.api.js';
 import clinicsApi from '../../services/clinics.api.js';
 import AnimatedSelect from '../../components/common/AnimatedSelect.jsx';
+import FetchErrorState from '../../components/common/FetchErrorState.jsx';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function DoctorApplyPage() {
   const [specializations, setSpecializations] = useState([]);
   const [clinics, setClinics] = useState([]);
+  const [loadingOptions, setLoadingOptions] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [formData, setFormData] = useState({
     name: '',
     email: '',
@@ -29,34 +33,46 @@ export function DoctorApplyPage() {
   const [submittedClinicName, setSubmittedClinicName] = useState('');
   const [error, setError] = useState(null);
 
-  useEffect(() => {
-    let isMounted = true;
+  const loadOptions = useCallback(async (isCancelled = () => false) => {
+    setLoadingOptions(true);
+    setLoadError(null);
+    try {
+      const [specRes, clinicRes] = await Promise.all([
+        specializationsApi.getSpecializations(),
+        clinicsApi.getClinics({ limit: 100 }),
+      ]);
 
-    async function loadData() {
-      try {
-        const [specRes, clinicRes] = await Promise.all([
-          specializationsApi.getSpecializations(),
-          clinicsApi.getClinics({ limit: 100 }),
-        ]);
+      if (isCancelled()) return;
 
-        if (!isMounted) return;
+      if (specRes.success) {
+        setSpecializations(specRes.data.specializations || []);
+      }
 
-        if (specRes.success) {
-          setSpecializations(specRes.data.specializations || []);
-        }
-
-        const clinicList = clinicRes.data?.clinics || [];
-        setClinics(clinicList);
-      } catch {
-        // Fallback silently
+      const clinicList = clinicRes.data?.clinics || [];
+      setClinics(clinicList);
+    } catch (err) {
+      if (!isCancelled()) {
+        setLoadError(
+          getApiErrorMessage(
+            err,
+            'Unable to load partner clinics and specializations. Please try again.'
+          )
+        );
+      }
+    } finally {
+      if (!isCancelled()) {
+        setLoadingOptions(false);
       }
     }
+  }, []);
 
-    loadData();
+  useEffect(() => {
+    let isMounted = true;
+    loadOptions(() => !isMounted);
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [loadOptions]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -119,11 +135,7 @@ export function DoctorApplyPage() {
         setSuccess(true);
       }
     } catch (err) {
-      setError(
-        err.response?.data?.error?.message ||
-          err.response?.data?.message ||
-          'Failed to submit doctor application'
-      );
+      setError(getApiErrorMessage(err, 'Failed to submit doctor application'));
     } finally {
       setLoading(false);
     }
@@ -147,7 +159,18 @@ export function DoctorApplyPage() {
       {/* Form Container */}
       <section className="max-w-3xl mx-auto px-4 sm:px-6 lg:px-8">
         <div className="bg-white rounded-2xl border border-neutral-border p-6 sm:p-10 shadow-[0_1px_2px_rgba(26,46,46,0.04)]">
-          {success ? (
+          {loadingOptions ? (
+            <div className="py-12 text-center space-y-3 text-neutral-text-secondary">
+              <div className="w-7 h-7 border-2 border-brand-primary border-t-transparent rounded-full animate-spin mx-auto" />
+              <p className="text-xs">Loading partner clinics and specializations...</p>
+            </div>
+          ) : loadError ? (
+            <FetchErrorState
+              title="Could not load application options"
+              message={loadError}
+              onRetry={() => loadOptions()}
+            />
+          ) : success ? (
             <div className="text-center py-8 space-y-6">
               <div className="w-12 h-12 rounded-xl bg-emerald-50 border border-emerald-200 text-semantic-success flex items-center justify-center mx-auto">
                 <CheckCircle2 className="w-5 h-5" strokeWidth={1.5} />

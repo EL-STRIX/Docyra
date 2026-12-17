@@ -16,22 +16,8 @@ import doctorsApi from '../../services/doctors.api.js';
 import useSocket from '../../context/useSocket.js';
 import useSocketEvent from '../../context/useSocketEvent.js';
 import AnimatedSelect from '../../components/common/AnimatedSelect.jsx';
-
-const formatDoctorName = (doc) => {
-  if (!doc) return 'Doctor';
-  const rawName =
-    doc.name ||
-    (typeof doc.userId === 'object' && doc.userId !== null ? doc.userId.name : '') ||
-    doc.doctorName ||
-    '';
-  if (!rawName) return 'Doctor';
-  const trimmed = rawName.trim();
-  if (/^(dr\.?|prof\.?)\s+/i.test(trimmed)) {
-    return trimmed;
-  }
-  const title = (doc.title || 'Dr.').trim();
-  return `${title} ${trimmed}`;
-};
+import FetchErrorState from '../../components/common/FetchErrorState.jsx';
+import { formatDoctorName, getApiErrorMessage } from '../../utils/formatters.js';
 
 const getDoctorSubtitle = (doc) => {
   const spec =
@@ -59,6 +45,7 @@ export function WaitlistPage() {
   const [waitlists, setWaitlists] = useState([]);
   const [doctors, setDoctors] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
   // Join modal state
   const [showJoinModal, setShowJoinModal] = useState(!!preselectedDoctorId);
@@ -66,9 +53,11 @@ export function WaitlistPage() {
   const [submitting, setSubmitting] = useState(false);
   const [removingId, setRemovingId] = useState(null);
   const [confirmRemoveItem, setConfirmRemoveItem] = useState(null);
+  const [removeError, setRemoveError] = useState(null);
   const [error, setError] = useState(null);
 
   const loadData = useCallback(async () => {
+    setLoadError(null);
     try {
       const [wRes, dRes] = await Promise.allSettled([
         waitlistApi.getMyWaitlists(),
@@ -77,12 +66,16 @@ export function WaitlistPage() {
 
       if (wRes.status === 'fulfilled' && wRes.value.success) {
         setWaitlists(wRes.value.data.waitlists || []);
+      } else if (wRes.status === 'rejected') {
+        setLoadError(
+          getApiErrorMessage(wRes.reason, 'Unable to load waitlist alerts right now.')
+        );
       }
       if (dRes.status === 'fulfilled' && dRes.value.success) {
         setDoctors(dRes.value.data.doctors || []);
       }
-    } catch {
-      // Fallback
+    } catch (err) {
+      setLoadError(getApiErrorMessage(err, 'Unable to load waitlist alerts right now.'));
     } finally {
       setLoading(false);
     }
@@ -175,7 +168,7 @@ export function WaitlistPage() {
         }
       }
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'Failed to join waitlist');
+      setError(getApiErrorMessage(err, 'Failed to join waitlist'));
     } finally {
       setSubmitting(false);
     }
@@ -184,6 +177,7 @@ export function WaitlistPage() {
   const handleConfirmRemove = async () => {
     if (!confirmRemoveItem) return;
     const id = confirmRemoveItem._id;
+    setRemoveError(null);
     setRemovingId(id);
     try {
       const res = await waitlistApi.cancelWaitlist(id);
@@ -201,7 +195,7 @@ export function WaitlistPage() {
         }
       }
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Failed to remove from waitlist');
+      setRemoveError(getApiErrorMessage(err, 'Failed to remove from waitlist'));
     } finally {
       setRemovingId(null);
     }
@@ -250,6 +244,12 @@ export function WaitlistPage() {
             </div>
           ))}
         </div>
+      ) : loadError ? (
+        <FetchErrorState
+          title="Could not load waitlists"
+          message={loadError}
+          onRetry={loadData}
+        />
       ) : waitlists.length === 0 ? (
         <div className="hero-enter hero-enter-delay-1 bg-white rounded-2xl border border-neutral-border p-12 text-center space-y-4">
           <div className="w-11 h-11 rounded-xl bg-neutral-bg border border-neutral-border flex items-center justify-center mx-auto text-neutral-text-secondary">
@@ -506,10 +506,20 @@ export function WaitlistPage() {
               </p>
             </div>
 
+            {removeError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" strokeWidth={1.5} />
+                <span>{removeError}</span>
+              </div>
+            )}
+
             <div className="pt-2 flex items-center justify-end gap-3 border-t border-neutral-border">
               <button
                 type="button"
-                onClick={() => setConfirmRemoveItem(null)}
+                onClick={() => {
+                  setConfirmRemoveItem(null);
+                  setRemoveError(null);
+                }}
                 className="h-9 px-4 rounded-lg border border-neutral-border bg-white hover:bg-neutral-bg text-sm font-medium text-neutral-text-primary transition-colors duration-150 cursor-pointer"
               >
                 Keep waitlist

@@ -13,6 +13,8 @@ import {
 } from 'lucide-react';
 import clinicsApi from '../../services/clinics.api.js';
 import { formatAddress } from '../../utils/formatAddress.js';
+import { getApiErrorMessage } from '../../utils/formatters.js';
+import FetchErrorState from '../../components/common/FetchErrorState.jsx';
 
 export function ClinicsPage() {
   const [clinics, setClinics] = useState([]);
@@ -20,27 +22,31 @@ export function ClinicsPage() {
   const [selectedCity, setSelectedCity] = useState('');
   const [cityMenuOpen, setCityMenuOpen] = useState(false);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const dropdownRef = useRef(null);
+
+  const loadClinics = async (isCancelled = () => false) => {
+    setLoading(true);
+    setLoadError(null);
+    try {
+      const res = await clinicsApi.getClinics();
+      if (!isCancelled() && res.success) {
+        setClinics(res.data.clinics || []);
+      }
+    } catch (err) {
+      if (!isCancelled()) {
+        setLoadError(getApiErrorMessage(err, 'Unable to load clinics right now.'));
+      }
+    } finally {
+      if (!isCancelled()) {
+        setLoading(false);
+      }
+    }
+  };
 
   useEffect(() => {
     let isMounted = true;
-
-    async function loadClinics() {
-      try {
-        const res = await clinicsApi.getClinics();
-        if (isMounted && res.success) {
-          setClinics(res.data.clinics || []);
-        }
-      } catch {
-        // Fallback
-      } finally {
-        if (isMounted) {
-          setLoading(false);
-        }
-      }
-    }
-
-    loadClinics();
+    loadClinics(() => !isMounted);
     return () => {
       isMounted = false;
     };
@@ -199,6 +205,12 @@ export function ClinicsPage() {
             <div className="w-8 h-8 border-2 border-brand-primary border-t-transparent rounded-full animate-spin mx-auto mb-3"></div>
             <p className="text-sm">Loading partner clinics...</p>
           </div>
+        ) : loadError ? (
+          <FetchErrorState
+            title="Could not load partner clinics"
+            message={loadError}
+            onRetry={() => loadClinics()}
+          />
         ) : filteredClinics.length === 0 ? (
           <div className="text-center py-20 bg-white rounded-3xl border border-neutral-border max-w-md mx-auto p-8 space-y-3">
             <Building2 className="w-10 h-10 text-neutral-text-secondary mx-auto" />

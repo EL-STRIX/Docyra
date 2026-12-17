@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import { format, addDays } from 'date-fns';
 import {
@@ -19,6 +19,7 @@ import doctorsApi from '../../services/doctors.api.js';
 import reviewsApi from '../../services/reviews.api.js';
 import RatingStars from '../../components/common/RatingStars.jsx';
 import { formatAddress } from '../../utils/formatAddress.js';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 const DAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -34,6 +35,7 @@ export function DoctorProfilePage() {
   const [timePeriod, setTimePeriod] = useState('all');
   const [loadingDoctor, setLoadingDoctor] = useState(true);
   const [loadingSlots, setLoadingSlots] = useState(false);
+  const [slotsError, setSlotsError] = useState(null);
   const [error, setError] = useState(null);
 
   const next7Days = Array.from({ length: 7 }, (_, i) => addDays(new Date(), i));
@@ -61,8 +63,8 @@ export function DoctorProfilePage() {
           const list = revRes.value?.data?.reviews || revRes.value?.data || revRes.value?.reviews || [];
           setReviews(Array.isArray(list) ? list : []);
         }
-      } catch {
-        if (isMounted) setError('Failed to load profile');
+      } catch (err) {
+        if (isMounted) setError(getApiErrorMessage(err, 'Failed to load profile'));
       } finally {
         if (isMounted) setLoadingDoctor(false);
       }
@@ -74,16 +76,15 @@ export function DoctorProfilePage() {
     };
   }, [id]);
 
-  useEffect(() => {
-    let isMounted = true;
-
-    async function loadSlots() {
+  const loadSlots = useCallback(
+    async (isCancelled = () => false) => {
       if (!id) return;
       setLoadingSlots(true);
+      setSlotsError(null);
       setSelectedSlot(null);
       try {
         const res = await doctorsApi.getDoctorSlots(id, selectedDate);
-        if (isMounted && res.success) {
+        if (!isCancelled() && res.success) {
           const fetchedSlots = res.data.slots || [];
           setSlots(fetchedSlots);
           const firstAvailable = fetchedSlots.find((s) => !s.isBooked);
@@ -91,18 +92,25 @@ export function DoctorProfilePage() {
             setSelectedSlot(firstAvailable);
           }
         }
-      } catch {
-        if (isMounted) setSlots([]);
+      } catch (err) {
+        if (!isCancelled()) {
+          setSlots([]);
+          setSlotsError(getApiErrorMessage(err, 'Unable to load open slots right now.'));
+        }
       } finally {
-        if (isMounted) setLoadingSlots(false);
+        if (!isCancelled()) setLoadingSlots(false);
       }
-    }
+    },
+    [id, selectedDate]
+  );
 
-    loadSlots();
+  useEffect(() => {
+    let isMounted = true;
+    loadSlots(() => !isMounted);
     return () => {
       isMounted = false;
     };
-  }, [id, selectedDate]);
+  }, [loadSlots]);
 
   const handleConfirmSlot = () => {
     if (!selectedSlot || selectedSlot.isBooked) return;
@@ -540,6 +548,21 @@ export function DoctorProfilePage() {
                     {[1, 2, 3, 4, 5, 6].map((n) => (
                       <div key={n} className="h-10 rounded-lg bg-neutral-bg border border-neutral-border" />
                     ))}
+                  </div>
+                ) : slotsError ? (
+                  <div className="p-5 rounded-xl bg-rose-50/70 border border-rose-200 text-center space-y-2.5">
+                    <AlertCircle className="w-4 h-4 text-rose-600 mx-auto" strokeWidth={1.5} />
+                    <p className="text-xs font-semibold text-neutral-text-primary">
+                      Could not load slots
+                    </p>
+                    <p className="text-xs text-neutral-text-secondary">{slotsError}</p>
+                    <button
+                      type="button"
+                      onClick={() => loadSlots()}
+                      className="h-8 px-3 rounded-lg border border-rose-300 bg-white hover:bg-rose-50 text-xs font-medium text-rose-700 inline-flex items-center justify-center transition-colors duration-150 cursor-pointer"
+                    >
+                      Try again
+                    </button>
                   </div>
                 ) : slots.length === 0 ? (
                   <div className="p-6 rounded-xl bg-neutral-bg border border-neutral-border text-center space-y-2.5">

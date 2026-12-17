@@ -14,6 +14,7 @@ import {
 import clinicsApi from '../../services/clinics.api.js';
 import RatingStars from '../../components/common/RatingStars.jsx';
 import { formatAddress } from '../../utils/formatAddress.js';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function ClinicDetailPage() {
   const { id } = useParams();
@@ -40,7 +41,7 @@ export function ClinicDetailPage() {
         }
       } catch (err) {
         if (isMounted) {
-          setError(err.response?.data?.error?.message || 'Failed to load clinic');
+          setError(getApiErrorMessage(err, 'Failed to load clinic'));
         }
       } finally {
         if (isMounted) {

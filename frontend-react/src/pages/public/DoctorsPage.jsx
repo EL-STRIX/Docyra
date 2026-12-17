@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useSearchParams, Link } from 'react-router-dom';
 import { Search, Building2, Calendar, Stethoscope, Filter, ArrowRight, Star } from 'lucide-react';
 
@@ -7,6 +7,8 @@ import specializationsApi from '../../services/specializations.api.js';
 import clinicsApi from '../../services/clinics.api.js';
 import RatingStars from '../../components/common/RatingStars.jsx';
 import AnimatedSelect from '../../components/common/AnimatedSelect.jsx';
+import FetchErrorState from '../../components/common/FetchErrorState.jsx';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function DoctorsPage() {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -14,6 +16,7 @@ export function DoctorsPage() {
   const [specializations, setSpecializations] = useState([]);
   const [clinics, setClinics] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
   const query = searchParams.get('query') || '';
   const selectedSpec = searchParams.get('specialization') || '';
@@ -25,39 +28,63 @@ export function DoctorsPage() {
   );
   const activeSpecId = matchedSpec ? matchedSpec._id : selectedSpec;
 
+  // Fetch static filter lists once on mount instead of every keystroke
   useEffect(() => {
-    async function loadFiltersAndDoctors() {
-      setLoading(true);
-      try {
-        const [specsRes, clinicsRes, docsRes] = await Promise.allSettled([
-          specializationsApi.getSpecializations(),
-          clinicsApi.getClinics(),
-          doctorsApi.getDoctors({
-            search: query || undefined,
-            specializationId: activeSpecId || selectedSpec || undefined,
-            specialization: activeSpecId || selectedSpec || undefined,
-            clinicId: selectedClinic || undefined,
-            minRating: minRating || undefined,
-          }),
-        ]);
-
-        if (specsRes.status === 'fulfilled' && specsRes.value.success) {
-          setSpecializations(specsRes.value.data.specializations || []);
-        }
-        if (clinicsRes.status === 'fulfilled' && clinicsRes.value.success) {
-          setClinics(clinicsRes.value.data.clinics || []);
-        }
-        if (docsRes.status === 'fulfilled' && docsRes.value.success) {
-          setDoctors(docsRes.value.data.doctors || []);
-        }
-      } catch (err) {
-        // Fallback
-      } finally {
-        setLoading(false);
+    let ignore = false;
+    async function loadFilterOptions() {
+      const [specsRes, clinicsRes] = await Promise.allSettled([
+        specializationsApi.getSpecializations(),
+        clinicsApi.getClinics(),
+      ]);
+      if (ignore) return;
+      if (specsRes.status === 'fulfilled' && specsRes.value.success) {
+        setSpecializations(specsRes.value.data.specializations || []);
+      }
+      if (clinicsRes.status === 'fulfilled' && clinicsRes.value.success) {
+        setClinics(clinicsRes.value.data.clinics || []);
       }
     }
-    loadFiltersAndDoctors();
-  }, [query, selectedSpec, activeSpecId, selectedClinic, minRating]);
+    loadFilterOptions();
+    return () => {
+      ignore = true;
+    };
+  }, []);
+
+  const fetchDoctors = useCallback(
+    async (isCancelled = () => false) => {
+      setLoading(true);
+      setLoadError(null);
+      try {
+        const docsRes = await doctorsApi.getDoctors({
+          search: query || undefined,
+          specializationId: activeSpecId || selectedSpec || undefined,
+          specialization: activeSpecId || selectedSpec || undefined,
+          clinicId: selectedClinic || undefined,
+          minRating: minRating || undefined,
+        });
+        if (!isCancelled() && docsRes.success) {
+          setDoctors(docsRes.data.doctors || []);
+        }
+      } catch (err) {
+        if (!isCancelled()) {
+          setLoadError(getApiErrorMessage(err, 'Unable to load doctors right now.'));
+        }
+      } finally {
+        if (!isCancelled()) {
+          setLoading(false);
+        }
+      }
+    },
+    [query, selectedSpec, activeSpecId, selectedClinic, minRating]
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchDoctors(() => cancelled);
+    return () => {
+      cancelled = true;
+    };
+  }, [fetchDoctors]);
 
   const updateFilter = (key, value) => {
     const newParams = new URLSearchParams(searchParams);
@@ -211,6 +238,12 @@ export function DoctorsPage() {
               </div>
             ))}
           </div>
+        ) : loadError ? (
+          <FetchErrorState
+            title="Could not load doctors"
+            message={loadError}
+            onRetry={() => fetchDoctors()}
+          />
         ) : doctors.length === 0 ? (
           <div className="bg-white rounded-2xl border border-neutral-border p-12 text-center space-y-4 max-w-md mx-auto">
             <div className="w-10 h-10 rounded-lg bg-neutral-bg border border-neutral-border flex items-center justify-center mx-auto text-neutral-text-secondary">

@@ -18,6 +18,7 @@ import useSocket from '../../context/useSocket.js';
 import usersApi from '../../services/users.api.js';
 import authApi from '../../services/auth.api.js';
 import AnimatedSelect from '../../components/common/AnimatedSelect.jsx';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 const BLOOD_GROUP_OPTIONS = [
   { value: '', label: 'Select blood group' },
@@ -147,7 +148,7 @@ export function ProfilePage() {
         }
       }
     } catch (err) {
-      setProfileError(err.response?.data?.error?.message || 'Failed to update profile');
+      setProfileError(getApiErrorMessage(err, 'Failed to update profile'));
     } finally {
       setSavingProfile(false);
     }
@@ -164,7 +165,7 @@ export function ProfilePage() {
         setTwoFactorSetupData(res.data);
       }
     } catch (err) {
-      setTwoFactorError(err.response?.data?.error?.message || 'Failed to initialize 2FA setup');
+      setTwoFactorError(getApiErrorMessage(err, 'Failed to initialize 2FA setup'));
     } finally {
       setTwoFactorLoading(false);
     }
@@ -198,7 +199,7 @@ export function ProfilePage() {
         }
       }
     } catch (err) {
-      setTwoFactorError(err.response?.data?.error?.message || 'Invalid 2FA verification code');
+      setTwoFactorError(getApiErrorMessage(err, 'Invalid 2FA verification code'));
     } finally {
       setTwoFactorLoading(false);
     }
@@ -229,7 +230,7 @@ export function ProfilePage() {
         }
       }
     } catch (err) {
-      setDisableError(err.response?.data?.error?.message || 'Failed to disable 2FA');
+      setDisableError(getApiErrorMessage(err, 'Failed to disable 2FA'));
     } finally {
       setDisabling2FA(false);
     }

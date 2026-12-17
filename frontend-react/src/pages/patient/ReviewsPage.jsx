@@ -3,19 +3,24 @@ import { format } from 'date-fns';
 import { MessageSquare } from 'lucide-react';
 import reviewsApi from '../../services/reviews.api.js';
 import RatingStars from '../../components/common/RatingStars.jsx';
+import FetchErrorState from '../../components/common/FetchErrorState.jsx';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function ReviewsPage() {
   const [reviews, setReviews] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
 
   const loadReviews = async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const res = await reviewsApi.getMyReviews();
       if (res.success) {
         setReviews(res.data.reviews || []);
       }
     } catch (err) {
-      // Fallback
+      setLoadError(getApiErrorMessage(err, 'Unable to load your reviews right now.'));
     } finally {
       setLoading(false);
     }
@@ -41,6 +46,12 @@ export function ReviewsPage() {
           <div className="w-8 h-8 border-2 border-brand-primary border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
           <p className="text-xs">Loading submitted reviews...</p>
         </div>
+      ) : loadError ? (
+        <FetchErrorState
+          title="Could not load reviews"
+          message={loadError}
+          onRetry={loadReviews}
+        />
       ) : reviews.length === 0 ? (
         <div className="bg-white rounded-3xl border border-neutral-border p-12 text-center space-y-4">
           <MessageSquare className="w-12 h-12 text-neutral-text-secondary mx-auto" />

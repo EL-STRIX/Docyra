@@ -14,12 +14,18 @@ import {
 } from 'lucide-react';
 import dependentsApi from '../../services/dependents.api.js';
 import useSocket from '../../context/useSocket.js';
+import FetchErrorState from '../../components/common/FetchErrorState.jsx';
+import { getApiErrorMessage } from '../../utils/formatters.js';
 
 export function DependentsPage() {
   const { addNotification } = useSocket() || {};
   const [dependents, setDependents] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(null);
   const [showAddModal, setShowAddModal] = useState(false);
+  const [confirmDeleteDep, setConfirmDeleteDep] = useState(null);
+  const [deletingId, setDeletingId] = useState(null);
+  const [deleteError, setDeleteError] = useState(null);
 
   const initialFormData = {
     name: '',
@@ -40,13 +46,15 @@ export function DependentsPage() {
   const [error, setError] = useState(null);
 
   const loadDependents = async () => {
+    setLoading(true);
+    setLoadError(null);
     try {
       const res = await dependentsApi.getDependents();
       if (res.success) {
         setDependents(res.data.dependents || []);
       }
     } catch (err) {
-      // Fallback
+      setLoadError(getApiErrorMessage(err, 'Unable to load family dependents right now.'));
     } finally {
       setLoading(false);
     }
@@ -95,29 +103,34 @@ export function DependentsPage() {
         }
       }
     } catch (err) {
-      setError(err.response?.data?.error?.message || 'Failed to add dependent profile');
+      setError(getApiErrorMessage(err, 'Failed to add dependent profile'));
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleDelete = async (id) => {
-    const targetDep = dependents.find((d) => d._id === id);
-    if (!window.confirm('Are you sure you want to remove this family dependent profile?')) return;
+  const handleConfirmDelete = async () => {
+    if (!confirmDeleteDep) return;
+    setDeleteError(null);
+    setDeletingId(confirmDeleteDep._id);
     try {
-      await dependentsApi.deleteDependent(id);
+      await dependentsApi.deleteDependent(confirmDeleteDep._id);
+      const removedName = confirmDeleteDep.name;
+      setConfirmDeleteDep(null);
       loadDependents();
       if (addNotification) {
         addNotification({
           type: 'dependent:deleted',
           category: 'family',
           title: 'Family Member Removed',
-          message: `${targetDep?.name || 'Family member'} profile was removed from your account.`,
+          message: `${removedName || 'Family member'} profile was removed from your account.`,
           link: '/dependents',
         });
       }
     } catch (err) {
-      alert(err.response?.data?.error?.message || 'Failed to remove dependent');
+      setDeleteError(getApiErrorMessage(err, 'Failed to remove dependent'));
+    } finally {
+      setDeletingId(null);
     }
   };
 
@@ -149,6 +162,12 @@ export function DependentsPage() {
           <div className="w-8 h-8 border-2 border-brand-primary border-t-transparent rounded-full animate-spin mx-auto mb-2"></div>
           <p className="text-xs">Loading family members...</p>
         </div>
+      ) : loadError ? (
+        <FetchErrorState
+          title="Could not load family dependents"
+          message={loadError}
+          onRetry={loadDependents}
+        />
       ) : dependents.length === 0 ? (
         <div className="bg-white rounded-3xl border border-neutral-border p-12 text-center space-y-4">
           <Users className="w-12 h-12 text-neutral-text-secondary mx-auto" />
@@ -203,8 +222,11 @@ export function DependentsPage() {
 
                   <button
                     type="button"
-                    onClick={() => handleDelete(dep._id)}
-                    className="p-1.5 rounded-lg text-neutral-text-secondary hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                    onClick={() => {
+                      setDeleteError(null);
+                      setConfirmDeleteDep(dep);
+                    }}
+                    className="p-1.5 rounded-lg text-neutral-text-secondary hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
                     title="Remove Dependent"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -502,6 +524,60 @@ export function DependentsPage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Confirm Dependent Removal Modal */}
+      {confirmDeleteDep && (
+        <div className="fixed inset-0 z-50 bg-[#1A2E2E]/40 backdrop-blur-[2px] flex items-center justify-center p-4">
+          <div className="animate-fadeIn bg-white rounded-2xl border border-neutral-border p-6 sm:p-8 max-w-md w-full space-y-5 shadow-[0_20px_48px_rgba(26,46,46,0.16)]">
+            <div className="flex items-start gap-3">
+              <div className="w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+                <Trash2 className="w-5 h-5" />
+              </div>
+              <div className="space-y-1">
+                <h3 className="text-lg font-semibold text-neutral-text-primary">
+                  Remove dependent profile
+                </h3>
+                <p className="text-sm text-neutral-text-secondary leading-5">
+                  Are you sure you want to remove{' '}
+                  <span className="font-medium text-neutral-text-primary">
+                    {confirmDeleteDep.name}
+                  </span>{' '}
+                  from your family profiles?
+                </p>
+              </div>
+            </div>
+
+            {deleteError && (
+              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-700 text-xs flex items-start gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0 mt-0.5" />
+                <span>{deleteError}</span>
+              </div>
+            )}
+
+            <div className="pt-2 flex items-center justify-end gap-3 border-t border-neutral-border">
+              <button
+                type="button"
+                onClick={() => {
+                  setConfirmDeleteDep(null);
+                  setDeleteError(null);
+                }}
+                className="h-9 px-4 rounded-lg border border-neutral-border bg-white hover:bg-neutral-bg text-sm font-medium text-neutral-text-primary transition-colors cursor-pointer"
+              >
+                Keep profile
+              </button>
+              <button
+                type="button"
+                disabled={deletingId === confirmDeleteDep._id}
+                onClick={handleConfirmDelete}
+                className="h-9 px-4 rounded-lg bg-rose-600 hover:bg-rose-700 text-white text-sm font-medium inline-flex items-center gap-1.5 transition-colors cursor-pointer disabled:opacity-50"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>{deletingId === confirmDeleteDep._id ? 'Removing...' : 'Remove'}</span>
+              </button>
+            </div>
           </div>
         </div>
       )}
